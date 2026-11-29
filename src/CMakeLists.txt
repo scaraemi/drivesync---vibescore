@@ -108,6 +108,11 @@ if (NOT OS_IS_WASM AND (MUE_CONFIGURATION_IS_APPMOBILE OR MUSESCORE_BUILD_CONFIG
     add_subdirectory(analysis)
 endif()
 
+# DAW mode: the score editor of the ScoreBridge plugin (services/scorebridge), on computers
+if (NOT OS_IS_WASM AND MUSESCORE_BUILD_CONFIGURATION MATCHES "^app(-portable)?$")
+    add_subdirectory(dawbridge)
+endif()
+
 # App (main)
 add_subdirectory(app)
 

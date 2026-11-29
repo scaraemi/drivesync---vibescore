@@ -439,6 +439,14 @@ void PlaybackController::seekBeat(int measureIndex, int beatIndex, bool flushSou
     seek(targetSecs, flushSound);
 }
 
+void PlaybackController::seekPlayedTick(int playedTick, bool flushSound)
+{
+    if (!currentPlayer() || !notationPlayback()) {
+        return;
+    }
+    seek(playedTickToSecs(playedTick), flushSound);
+}
+
 void PlaybackController::seekRangeSelection()
 {
     if (!selection()->isRange()) {
