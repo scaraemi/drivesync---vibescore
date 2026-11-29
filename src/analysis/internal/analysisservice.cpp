@@ -112,6 +112,88 @@ static std::vector<QPointF> bracketPoints(const QPointF& a, const QPointF& b, do
     return { a + toHook * hook, a, b, b + toHook * hook };
 }
 
+static void drawArrowHead(draw::Painter* painter, const PointF& from, const PointF& tip, double head)
+{
+    const double angle = std::atan2(tip.y() - from.y(), tip.x() - from.x());
+    for (double side : { 0.45, -0.45 }) {
+        const PointF wing(tip.x() - head * std::cos(angle + side), tip.y() - head * std::sin(angle + side));
+        const PointF line[2] = { tip, wing };
+        painter->drawPolyline(line, 2);
+    }
+}
+
+static QPointF rotatedAround(const QPointF& p, const QPointF& c, double degrees)
+{
+    if (degrees == 0.0) {
+        return p;
+    }
+    const double a = qDegreesToRadians(degrees);
+    const double ca = std::cos(a);
+    const double sa = std::sin(a);
+    const QPointF d = p - c;
+    return c + QPointF(d.x() * ca - d.y() * sa, d.x() * sa + d.y() * ca);
+}
+
+//! A regular polygon (or a star) in a rectangle, the first corner at the top
+static std::vector<QPointF> polygonIn(const QRectF& r, int corners, bool star)
+{
+    std::vector<QPointF> pts;
+    const QPointF c = r.center();
+    const double rx = r.width() / 2;
+    const double ry = r.height() / 2;
+    const int n = star ? corners * 2 : corners;
+    for (int k = 0; k < n; ++k) {
+        const double a = -M_PI / 2 + 2 * M_PI * k / n;
+        const double f = (star && (k % 2)) ? 0.45 : 1.0;
+        pts.emplace_back(c.x() + rx * f * std::cos(a), c.y() + ry * f * std::sin(a));
+    }
+    pts.push_back(pts.front());
+    return pts;
+}
+
+//! A speech bubble: the box in the top 80 %, the tail towards the bottom left
+static std::vector<QPointF> calloutIn(const QRectF& r)
+{
+    const double bottom = r.top() + r.height() * 0.8;
+    return { r.topLeft(), r.topRight(), QPointF(r.right(), bottom), QPointF(r.left() + r.width() * 0.4, bottom),
+             QPointF(r.left() + r.width() * 0.15, r.bottom()), QPointF(r.left() + r.width() * 0.22, bottom),
+             QPointF(r.left(), bottom), r.topLeft() };
+}
+
+//! A smooth curve through all the points (Catmull-Rom, as cubic Bezier segments); closed: back to the first
+static draw::PainterPath splinePath(const std::vector<QPointF>& pts, bool closed)
+{
+    draw::PainterPath path;
+    const int n = int(pts.size());
+    if (n == 0) {
+        return path;
+    }
+    path.moveTo(PointF::fromQPointF(pts.front()));
+    if (n == 1) {
+        return path;
+    }
+    auto at = [&](int k) -> QPointF {
+        if (closed) {
+            return pts[((k % n) + n) % n];
+        }
+        return pts[std::clamp(k, 0, n - 1)];
+    };
+    const int segments = closed ? n : n - 1;
+    for (int k = 0; k < segments; ++k) {
+        const QPointF p0 = at(k - 1);
+        const QPointF p1 = at(k);
+        const QPointF p2 = at(k + 1);
+        const QPointF p3 = at(k + 2);
+        const QPointF c1 = p1 + (p2 - p0) / 6.0;
+        const QPointF c2 = p2 - (p3 - p1) / 6.0;
+        path.cubicTo(PointF::fromQPointF(c1), PointF::fromQPointF(c2), PointF::fromQPointF(p2));
+    }
+    if (closed) {
+        path.closeSubpath();
+    }
+    return path;
+}
+
 
 AnalysisService::AnalysisService(const modularity::ContextPtr& iocCtx)
     : Contextable(iocCtx)
@@ -1298,87 +1380,6 @@ bool AnalysisService::keyPress(int key, Qt::KeyboardModifiers modifiers)
 // ---------------------------------------------------------------------------------------------------------------------
 // Painting
 
-static void drawArrowHead(draw::Painter* painter, const PointF& from, const PointF& tip, double head)
-{
-    const double angle = std::atan2(tip.y() - from.y(), tip.x() - from.x());
-    for (double side : { 0.45, -0.45 }) {
-        const PointF wing(tip.x() - head * std::cos(angle + side), tip.y() - head * std::sin(angle + side));
-        const PointF line[2] = { tip, wing };
-        painter->drawPolyline(line, 2);
-    }
-}
-
-static QPointF rotatedAround(const QPointF& p, const QPointF& c, double degrees)
-{
-    if (degrees == 0.0) {
-        return p;
-    }
-    const double a = qDegreesToRadians(degrees);
-    const double ca = std::cos(a);
-    const double sa = std::sin(a);
-    const QPointF d = p - c;
-    return c + QPointF(d.x() * ca - d.y() * sa, d.x() * sa + d.y() * ca);
-}
-
-//! A regular polygon (or a star) in a rectangle, the first corner at the top
-static std::vector<QPointF> polygonIn(const QRectF& r, int corners, bool star)
-{
-    std::vector<QPointF> pts;
-    const QPointF c = r.center();
-    const double rx = r.width() / 2;
-    const double ry = r.height() / 2;
-    const int n = star ? corners * 2 : corners;
-    for (int k = 0; k < n; ++k) {
-        const double a = -M_PI / 2 + 2 * M_PI * k / n;
-        const double f = (star && (k % 2)) ? 0.45 : 1.0;
-        pts.emplace_back(c.x() + rx * f * std::cos(a), c.y() + ry * f * std::sin(a));
-    }
-    pts.push_back(pts.front());
-    return pts;
-}
-
-//! A speech bubble: the box in the top 80 %, the tail towards the bottom left
-static std::vector<QPointF> calloutIn(const QRectF& r)
-{
-    const double bottom = r.top() + r.height() * 0.8;
-    return { r.topLeft(), r.topRight(), QPointF(r.right(), bottom), QPointF(r.left() + r.width() * 0.4, bottom),
-             QPointF(r.left() + r.width() * 0.15, r.bottom()), QPointF(r.left() + r.width() * 0.22, bottom),
-             QPointF(r.left(), bottom), r.topLeft() };
-}
-
-//! A smooth curve through all the points (Catmull-Rom, as cubic Bezier segments); closed: back to the first
-static draw::PainterPath splinePath(const std::vector<QPointF>& pts, bool closed)
-{
-    draw::PainterPath path;
-    const int n = int(pts.size());
-    if (n == 0) {
-        return path;
-    }
-    path.moveTo(PointF::fromQPointF(pts.front()));
-    if (n == 1) {
-        return path;
-    }
-    auto at = [&](int k) -> QPointF {
-        if (closed) {
-            return pts[((k % n) + n) % n];
-        }
-        return pts[std::clamp(k, 0, n - 1)];
-    };
-    const int segments = closed ? n : n - 1;
-    for (int k = 0; k < segments; ++k) {
-        const QPointF p0 = at(k - 1);
-        const QPointF p1 = at(k);
-        const QPointF p2 = at(k + 1);
-        const QPointF p3 = at(k + 2);
-        const QPointF c1 = p1 + (p2 - p0) / 6.0;
-        const QPointF c2 = p2 - (p3 - p1) / 6.0;
-        path.cubicTo(PointF::fromQPointF(c1), PointF::fromQPointF(c2), PointF::fromQPointF(p2));
-    }
-    if (closed) {
-        path.closeSubpath();
-    }
-    return path;
-}
 
 void AnalysisService::paintObject(draw::Painter* painter, const AnalysisObject& obj, bool selected) const
 {
