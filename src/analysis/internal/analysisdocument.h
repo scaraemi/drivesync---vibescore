@@ -51,6 +51,7 @@ struct AnalysisObject {
         Callout,     // a speech bubble, its tail at the bottom left
         CurvedArrow,
         Cross,
+        Spline,      // a smooth curve through the points clicked (closed: through the first again)
     };
 
     enum class Dash {
@@ -98,6 +99,9 @@ struct AnalysisObject {
     bool underline = false;
     QString fontFamily;           // empty: the app's font
     Align align = Align::Left;
+    bool closed = false;          // Spline: through the first point again (then it can be filled)
+
+    bool canFill() const { return (isClosed(shape) && shape != Shape::Highlight) || (shape == Shape::Spline && closed); }
 };
 
 //! One person's layer on one score: "<score>.<author id>.vsanalysis", JSON

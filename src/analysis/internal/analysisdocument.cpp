@@ -52,6 +52,7 @@ static QString shapeName(AnalysisObject::Shape shape)
     case AnalysisObject::Shape::Callout: return "callout";
     case AnalysisObject::Shape::CurvedArrow: return "curvedarrow";
     case AnalysisObject::Shape::Cross: return "cross";
+    case AnalysisObject::Shape::Spline: return "spline";
     case AnalysisObject::Shape::Text: return "text";
     case AnalysisObject::Shape::Symbol: return "symbol";
     }
@@ -69,7 +70,7 @@ static bool shapeFromName(const QString& name, AnalysisObject::Shape& shape)
         { "diamond", AnalysisObject::Shape::Diamond }, { "pentagon", AnalysisObject::Shape::Pentagon },
         { "hexagon", AnalysisObject::Shape::Hexagon }, { "star", AnalysisObject::Shape::Star },
         { "callout", AnalysisObject::Shape::Callout }, { "curvedarrow", AnalysisObject::Shape::CurvedArrow },
-        { "cross", AnalysisObject::Shape::Cross },
+        { "cross", AnalysisObject::Shape::Cross }, { "spline", AnalysisObject::Shape::Spline },
         { "text", AnalysisObject::Shape::Text }, { "symbol", AnalysisObject::Shape::Symbol },
     };
     for (const auto& [n, s] : shapes) {
@@ -127,6 +128,7 @@ bool AnalysisLayerFile::load(const QString& path, AnalysisLayerFile& layer, QStr
         const QString dash = o.value("dash").toString();
         obj.dash = dash == "dashed" ? AnalysisObject::Dash::Dashed : dash == "dotted" ? AnalysisObject::Dash::Dotted
                    : AnalysisObject::Dash::Solid;
+        obj.closed = o.value("closed").toBool();
         obj.bold = o.value("bold").toBool();
         obj.italic = o.value("italic").toBool();
         obj.underline = o.value("underline").toBool();
@@ -180,6 +182,9 @@ bool AnalysisLayerFile::save(const QString& path, QString* error) const
         }
         if (obj.dash != AnalysisObject::Dash::Solid) {
             o.insert("dash", obj.dash == AnalysisObject::Dash::Dashed ? "dashed" : "dotted");
+        }
+        if (obj.closed) {
+            o.insert("closed", true);
         }
         if (obj.bold) {
             o.insert("bold", true);

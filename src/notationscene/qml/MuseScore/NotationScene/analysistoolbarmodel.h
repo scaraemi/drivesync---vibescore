@@ -48,6 +48,7 @@ class AnalysisToolbarModel : public QObject, public muse::Contextable, public mu
     Q_PROPERTY(bool canRedo READ canRedo NOTIFY stateChanged)
     Q_PROPERTY(bool hasSelection READ hasSelection NOTIFY stateChanged)
     Q_PROPERTY(bool canPaste READ canPaste NOTIFY stateChanged)
+    Q_PROPERTY(bool curveInProgress READ curveInProgress NOTIFY stateChanged)
     Q_PROPERTY(QVariantList layers READ layers NOTIFY stateChanged)
     Q_PROPERTY(bool gridVisible READ gridVisible NOTIFY stateChanged)
     Q_PROPERTY(bool snapToGrid READ snapToGrid NOTIFY stateChanged)
@@ -68,7 +69,7 @@ public:
     enum Tool {
         Select = 0, Pen, Line, Arrow, Circle, Text, Symbol, Eraser,
         Rectangle, Highlight, Triangle, DoubleArrow, Curve, Bracket,
-        Diamond, Pentagon, Hexagon, Star, Callout, CurvedArrow, Cross
+        Diamond, Pentagon, Hexagon, Star, Callout, CurvedArrow, Cross, Spline
     };
     Q_ENUM(Tool)
 
@@ -86,6 +87,7 @@ public:
     bool canRedo() const;
     bool hasSelection() const;
     bool canPaste() const;
+    bool curveInProgress() const;
     QVariantList layers() const;
     QVariantList colors() const;
     QStringList symbols() const;
@@ -106,6 +108,7 @@ public:
     Q_INVOKABLE void copySelection();
     Q_INVOKABLE void cutSelection();
     Q_INVOKABLE void paste();
+    Q_INVOKABLE void finishCurve(bool close = false);
     Q_INVOKABLE void clearMine();
     Q_INVOKABLE void setLayerVisible(const QString& layerId, bool visible);
     Q_INVOKABLE void addText(const QString& text);

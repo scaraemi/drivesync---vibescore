@@ -101,6 +101,8 @@ public:
 
     muse::async::Notification textRequested() const override;
     void addText(const QString& text) override;
+    bool curveInProgress() const override;
+    void finishCurve(bool close = false) override;
 
     bool pointerPress(const muse::PointF& pos) override;
     bool pointerMove(const muse::PointF& pos) override;
@@ -113,7 +115,7 @@ public:
 
 private:
     enum class Handle {
-        None, N, S, E, W, NE, NW, SE, SW, Rotate
+        None, N, S, E, W, NE, NW, SE, SW, Rotate, Point
     };
 
     struct Layer {
@@ -159,6 +161,7 @@ private:
     void paintObject(muse::draw::Painter* painter, const AnalysisObject& obj, bool selected) const;
     void paintSelection(muse::draw::Painter* painter, const AnalysisObject& obj) const;
     void paintGrid(muse::draw::Painter* painter) const;
+    void paintCurvePoints(muse::draw::Painter* painter, const AnalysisObject& obj) const;
 
     // The selected object
     AnalysisObject* selectedObject();
@@ -194,6 +197,9 @@ private:
     std::vector<QPointF> m_moveOriginalPoints;
     QRectF m_moveOriginalBounds;
     Handle m_handle = Handle::None;          // resizing or rotating with it
+    int m_editPoint = -1;                    // Handle::Point: which point of the curve
+    bool m_curving = false;                  // the curve tool: a curve being drawn, point by point
+    bool m_curveDragging = false;
     AnalysisObject m_gestureOriginal;
     QRectF m_gestureBounds;
     QPointF m_gesturePress;

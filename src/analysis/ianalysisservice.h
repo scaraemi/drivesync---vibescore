@@ -70,6 +70,7 @@ public:
         Callout,
         CurvedArrow,
         Cross,
+        Spline,     // click (tap) points; tap the last one (or Enter) to finish, the first one to close it
     };
 
     struct LayerInfo {
@@ -137,6 +138,10 @@ public:
     //! The text tool asks for the text: the UI answers with addText() (or nothing, to cancel)
     virtual muse::async::Notification textRequested() const = 0;
     virtual void addText(const QString& text) = 0;
+
+    //! The curve tool: a curve is being drawn (point by point)
+    virtual bool curveInProgress() const = 0;
+    virtual void finishCurve(bool close = false) = 0;
 
     // From the notation view, in score (logical) coordinates; true when the analysis took the event
     virtual bool pointerPress(const muse::PointF& pos) = 0;

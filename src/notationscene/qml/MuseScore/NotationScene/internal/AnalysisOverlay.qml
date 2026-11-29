@@ -114,6 +114,7 @@ Item {
                     { tool: AnalysisToolbarModel.Pen, icon: IconCode.BRUSH, title: qsTrc("notation", "Freehand") },
                     { tool: AnalysisToolbarModel.Line, icon: IconCode.LINE_NORMAL, title: qsTrc("notation", "Line") },
                     { tool: AnalysisToolbarModel.Arrow, icon: IconCode.LINE_ARROW_RIGHT, title: qsTrc("notation", "Arrow") },
+                    { tool: AnalysisToolbarModel.Spline, icon: IconCode.SLUR, title: qsTrc("notation", "Curve: click to add points, click the last point (or Enter) to finish, the first one to close") },
                     { tool: AnalysisToolbarModel.Circle, icon: IconCode.CIRCLE, title: qsTrc("notation", "Circle") },
                     { tool: AnalysisToolbarModel.Text, icon: IconCode.TEXT_FRAME, title: qsTrc("notation", "Text") },
                     { tool: AnalysisToolbarModel.Eraser, icon: IconCode.DELETE_TANK, title: qsTrc("notation", "Eraser") }
@@ -134,6 +135,31 @@ Item {
                 }
             }
 
+            // A curve being drawn: done (open) or closed
+            FlatButton {
+                visible: toolbarModel.curveInProgress
+                icon: IconCode.TICK_RIGHT_ANGLE
+                text: qsTrc("notation", "Done")
+                orientation: Qt.Horizontal
+                accentButton: true
+
+                navigation.panel: navPanel
+                navigation.column: 8
+
+                onClicked: toolbarModel.finishCurve(false)
+            }
+
+            FlatButton {
+                visible: toolbarModel.curveInProgress
+                text: qsTrc("notation", "Close")
+                toolTipTitle: qsTrc("notation", "Close the curve (it can then be filled)")
+
+                navigation.panel: navPanel
+                navigation.column: 8
+
+                onClicked: toolbarModel.finishCurve(true)
+            }
+
             // More shapes: the current one is shown when chosen
             MenuButton {
                 id: shapesButton
@@ -143,7 +169,7 @@ Item {
                     { tool: AnalysisToolbarModel.Highlight, title: qsTrc("notation", "Highlight") },
                     { tool: AnalysisToolbarModel.Triangle, title: qsTrc("notation", "Triangle") },
                     { tool: AnalysisToolbarModel.DoubleArrow, title: qsTrc("notation", "Double arrow") },
-                    { tool: AnalysisToolbarModel.Curve, title: qsTrc("notation", "Curve") },
+                    { tool: AnalysisToolbarModel.Curve, title: qsTrc("notation", "Arc") },
                     { tool: AnalysisToolbarModel.Bracket, title: qsTrc("notation", "Bracket") },
                     { tool: AnalysisToolbarModel.Diamond, title: qsTrc("notation", "Diamond") },
                     { tool: AnalysisToolbarModel.Pentagon, title: qsTrc("notation", "Pentagon") },

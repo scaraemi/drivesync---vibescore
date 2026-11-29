@@ -192,6 +192,9 @@ void AnalysisService::setActive(bool active)
     if (m_active == active) {
         return;
     }
+    if (m_curving) {
+        finishCurve(false);
+    }
     m_active = active;
     m_drawing = false;
     m_moving = false;
@@ -221,6 +224,9 @@ IAnalysisService::Tool AnalysisService::tool() const
 
 void AnalysisService::setTool(Tool tool)
 {
+    if (m_curving) {
+        finishCurve(false);
+    }
     m_tool = tool;
     if (tool != Tool::Select) {
         m_selectedId.clear();
@@ -754,6 +760,7 @@ AnalysisObject::Shape AnalysisService::shapeForTool() const
     case Tool::Callout: return AnalysisObject::Shape::Callout;
     case Tool::CurvedArrow: return AnalysisObject::Shape::CurvedArrow;
     case Tool::Cross: return AnalysisObject::Shape::Cross;
+    case Tool::Spline: return AnalysisObject::Shape::Spline;
     case Tool::Text: return AnalysisObject::Shape::Text;
     case Tool::Symbol: return AnalysisObject::Shape::Symbol;
     default: return AnalysisObject::Shape::Pen;
@@ -950,6 +957,23 @@ bool AnalysisService::pointerPress(const PointF& pos)
 
     switch (m_tool) {
     case Tool::Select: {
+        // A point of the selected curve: move it alone (as "Edit points")
+        if (const AnalysisObject* sel = selectedObject(); sel && sel->shape == AnalysisObject::Shape::Spline) {
+            const std::vector<QPointF> pts = canvasPoints(*sel);
+            const QPointF center = canvasBounds(*sel).center();
+            const double radius = std::max(HANDLE_SP * 1.6, 1.0) * spatium();
+            for (size_t k = 0; k < pts.size(); ++k) {
+                if (QLineF(rotatedAround(pts[k], center, sel->rotation), toQ(pos)).length() <= radius) {
+                    m_handle = Handle::Point;
+                    m_editPoint = int(k);
+                    m_gestureOriginal = *sel;
+                    m_gestureBounds = canvasBounds(*sel);
+                    m_gesturePress = toQ(pos);
+                    return true;
+                }
+            }
+        }
+
         // A handle of the selected object: resize or rotate it
         if (const AnalysisObject* sel = selectedObject()) {
             const Handle h = handleAt(toQ(pos));
@@ -984,6 +1008,42 @@ bool AnalysisService::pointerPress(const PointF& pos)
     case Tool::Eraser: {
         m_selectedId = hitTest(pos);
         deleteSelection();
+        return true;
+    }
+    case Tool::Spline: {
+        const QPointF canvas = snapped(toQ(pos));
+        if (!m_curving) {
+            m_draft = AnalysisObject();
+            if (!anchorAt(PointF::fromQPointF(canvas), m_draft, m_draftOrigin)) {
+                return true;
+            }
+            m_draft.id = newId();
+            m_draft.shape = AnalysisObject::Shape::Spline;
+            m_draft.color = m_color;
+            m_draft.width = m_width;
+            m_draft.points = { (canvas - m_draftOrigin) / spatium() };
+            m_curving = true;
+            m_drawing = true;
+            m_curveDragging = true;
+            m_stateChanged.notify();
+            m_repaintRequested.notify();
+            return true;
+        }
+        const double sp = spatium();
+        const double near = std::max(1.0, HANDLE_SP * 1.6) * sp;
+        const QPointF first = m_draftOrigin + m_draft.points.front() * sp;
+        const QPointF last = m_draftOrigin + m_draft.points.back() * sp;
+        if (m_draft.points.size() >= 3 && QLineF(first, canvas).length() <= near) {
+            finishCurve(true); // back to the start: closed
+            return true;
+        }
+        if (QLineF(last, canvas).length() <= near * 0.8) {
+            finishCurve(false); // the last point again: done
+            return true;
+        }
+        m_draft.points.push_back((canvas - m_draftOrigin) / sp);
+        m_curveDragging = true;
+        m_repaintRequested.notify();
         return true;
     }
     case Tool::Text:
@@ -1040,6 +1100,10 @@ bool AnalysisService::pointerMove(const PointF& pos)
         return true;
     }
 
+    if (m_curving && !m_curveDragging) {
+        return true;
+    }
+
     if (m_drawing) {
         const QPointF canvas = m_draft.shape == AnalysisObject::Shape::Pen ? toQ(pos) : snapped(toQ(pos));
         const QPointF p = (canvas - m_draftOrigin) / sp;
@@ -1083,6 +1147,11 @@ bool AnalysisService::pointerRelease(const PointF& pos)
     }
 
     const double sp = spatium();
+
+    if (m_curving) {
+        m_curveDragging = false;
+        return true;
+    }
 
     if (m_drawing) {
         m_drawing = false;
@@ -1173,6 +1242,22 @@ bool AnalysisService::keyPress(int key, Qt::KeyboardModifiers modifiers)
     if (!isActive()) {
         return false;
     }
+    if (m_curving && (key == Qt::Key_Return || key == Qt::Key_Enter || key == Qt::Key_Escape)) {
+        finishCurve(false);
+        return true;
+    }
+    if (m_curving && key == Qt::Key_Backspace) {
+        // The last point off
+        if (m_draft.points.size() > 1) {
+            m_draft.points.pop_back();
+        } else {
+            m_curving = false;
+            m_drawing = false;
+            m_stateChanged.notify();
+        }
+        m_repaintRequested.notify();
+        return true;
+    }
     if (key == Qt::Key_Delete || key == Qt::Key_Backspace) {
         deleteSelection();
         return true;
@@ -1261,6 +1346,40 @@ static std::vector<QPointF> calloutIn(const QRectF& r)
              QPointF(r.left(), bottom), r.topLeft() };
 }
 
+//! A smooth curve through all the points (Catmull-Rom, as cubic Bezier segments); closed: back to the first
+static draw::PainterPath splinePath(const std::vector<QPointF>& pts, bool closed)
+{
+    draw::PainterPath path;
+    const int n = int(pts.size());
+    if (n == 0) {
+        return path;
+    }
+    path.moveTo(PointF::fromQPointF(pts.front()));
+    if (n == 1) {
+        return path;
+    }
+    auto at = [&](int k) -> QPointF {
+        if (closed) {
+            return pts[((k % n) + n) % n];
+        }
+        return pts[std::clamp(k, 0, n - 1)];
+    };
+    const int segments = closed ? n : n - 1;
+    for (int k = 0; k < segments; ++k) {
+        const QPointF p0 = at(k - 1);
+        const QPointF p1 = at(k);
+        const QPointF p2 = at(k + 1);
+        const QPointF p3 = at(k + 2);
+        const QPointF c1 = p1 + (p2 - p0) / 6.0;
+        const QPointF c2 = p2 - (p3 - p1) / 6.0;
+        path.cubicTo(PointF::fromQPointF(c1), PointF::fromQPointF(c2), PointF::fromQPointF(p2));
+    }
+    if (closed) {
+        path.closeSubpath();
+    }
+    return path;
+}
+
 void AnalysisService::paintObject(draw::Painter* painter, const AnalysisObject& obj, bool selected) const
 {
     const std::vector<QPointF> qpoints = canvasPoints(obj);
@@ -1293,7 +1412,7 @@ void AnalysisService::paintObject(draw::Painter* painter, const AnalysisObject& 
                                  : draw::PenStyle::SolidLine;
     draw::Pen pen(color, std::max(0.5, obj.width * sp), style, draw::PenCapStyle::RoundCap, draw::PenJoinStyle::RoundJoin);
     painter->setPen(pen);
-    if (obj.fill.isValid() && AnalysisObject::isClosed(obj.shape) && obj.shape != AnalysisObject::Shape::Highlight) {
+    if (obj.fill.isValid() && obj.canFill()) {
         QColor fill = obj.fill;
         fill.setAlphaF(fill.alphaF() * obj.opacity);
         painter->setBrush(draw::Brush(Color::fromQColor(fill)));
@@ -1379,6 +1498,13 @@ void AnalysisService::paintObject(draw::Painter* painter, const AnalysisObject& 
         drawArrowHead(painter, PointF::fromQPointF(c2), points.back(), std::max(0.8 * sp, obj.width * sp * 4));
         break;
     }
+    case AnalysisObject::Shape::Spline: {
+        if (!obj.closed) {
+            painter->setBrush(draw::BrushStyle::NoBrush);
+        }
+        painter->drawPath(splinePath(qpoints, obj.closed));
+        break;
+    }
     case AnalysisObject::Shape::Cross: {
         const PointF a[2] = { PointF::fromQPointF(box.topLeft()), PointF::fromQPointF(box.bottomRight()) };
         const PointF b[2] = { PointF::fromQPointF(box.topRight()), PointF::fromQPointF(box.bottomLeft()) };
@@ -1446,6 +1572,30 @@ void AnalysisService::paintObject(draw::Painter* painter, const AnalysisObject& 
     painter->restore();
 }
 
+bool AnalysisService::curveInProgress() const
+{
+    return m_curving;
+}
+
+void AnalysisService::finishCurve(bool close)
+{
+    if (!m_curving) {
+        return;
+    }
+    m_curving = false;
+    m_curveDragging = false;
+    m_drawing = false;
+    if (m_draft.points.size() >= 2) {
+        m_draft.closed = close && m_draft.points.size() >= 3;
+        pushUndo();
+        ensureMyLayer().file.objects.push_back(m_draft);
+        changed();
+    } else {
+        m_stateChanged.notify();
+        m_repaintRequested.notify();
+    }
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // The selected object: handles, style
 
@@ -1510,6 +1660,19 @@ void AnalysisService::applyHandleDrag(const QPointF& pos)
     const double sp = spatium();
     const QRectF ob = m_gestureBounds;
     const QPointF center = ob.center();
+
+    if (m_handle == Handle::Point) {
+        const std::optional<QPointF> origin = originOf(m_gestureOriginal);
+        if (!origin || m_editPoint < 0 || size_t(m_editPoint) >= obj->points.size()) {
+            return;
+        }
+        QPointF p = rotatedAround(pos, center, -m_gestureOriginal.rotation);
+        if (m_gestureOriginal.rotation == 0.0) {
+            p = snapped(p);
+        }
+        obj->points[size_t(m_editPoint)] = (p - *origin) / sp;
+        return;
+    }
 
     if (m_handle == Handle::Rotate) {
         const QPointF a = m_gesturePress - center;
@@ -1634,9 +1797,28 @@ void AnalysisService::paintGrid(draw::Painter* painter) const
     painter->restore();
 }
 
+void AnalysisService::paintCurvePoints(draw::Painter* painter, const AnalysisObject& obj) const
+{
+    const double sp = spatium();
+    const std::vector<QPointF> pts = canvasPoints(obj);
+    const QPointF center = canvasBounds(obj).center();
+    const double h = HANDLE_SP * sp * 0.8;
+    painter->save();
+    painter->setPen(draw::Pen(Color(30, 120, 255), std::max(0.5, 0.06 * sp)));
+    for (size_t k = 0; k < pts.size(); ++k) {
+        const QPointF p = rotatedAround(pts[k], center, obj.rotation);
+        painter->setBrush(draw::Brush(k == 0 ? Color(30, 120, 255) : Color::WHITE));
+        painter->drawEllipse(RectF(p.x() - h / 2, p.y() - h / 2, h, h));
+    }
+    painter->restore();
+}
+
 void AnalysisService::paintSelection(draw::Painter* painter, const AnalysisObject& obj) const
 {
     const double sp = spatium();
+    if (obj.shape == AnalysisObject::Shape::Spline) {
+        paintCurvePoints(painter, obj);
+    }
     const QRectF b = canvasBounds(obj).adjusted(-0.3 * sp, -0.3 * sp, 0.3 * sp, 0.3 * sp);
     const QPointF c = canvasBounds(obj).center();
     painter->save();
@@ -1714,7 +1896,7 @@ QVariantMap AnalysisService::selectionProperties() const
     const bool isText = o->shape == AnalysisObject::Shape::Text || o->shape == AnalysisObject::Shape::Symbol;
     return {
         { "shape", int(o->shape) },
-        { "closed", AnalysisObject::isClosed(o->shape) && o->shape != AnalysisObject::Shape::Highlight },
+        { "closed", o->canFill() },
         { "isText", isText },
         { "isPlainText", o->shape == AnalysisObject::Shape::Text },
         { "color", colorText(o->color) },
@@ -1851,6 +2033,9 @@ void AnalysisService::paint(draw::Painter* painter)
         painter->save();
         painter->setAntialiasing(true);
         paintObject(painter, m_draft, false);
+        if (m_curving) {
+            paintCurvePoints(painter, m_draft);
+        }
         painter->restore();
     }
 }

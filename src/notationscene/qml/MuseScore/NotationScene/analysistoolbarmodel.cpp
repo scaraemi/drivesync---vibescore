@@ -88,6 +88,18 @@ bool AnalysisToolbarModel::hasSelection() const
     return analysisService() && analysisService()->hasSelection();
 }
 
+bool AnalysisToolbarModel::curveInProgress() const
+{
+    return analysisService() && analysisService()->curveInProgress();
+}
+
+void AnalysisToolbarModel::finishCurve(bool close)
+{
+    if (analysisService()) {
+        analysisService()->finishCurve(close);
+    }
+}
+
 bool AnalysisToolbarModel::canPaste() const
 {
     return analysisService() && analysisService()->canPaste();
