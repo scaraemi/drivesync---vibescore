@@ -94,6 +94,8 @@ public:
 
     virtual void seekElement(const notation::EngravingItem* element, bool flushSound = true) = 0;
     virtual void seekBeat(int measureIndex, int beatIndex, bool flushSound = true) = 0;
+    //! A tick of the played (repeats unrolled) timeline, as in the MIDI export: the DAW mode's cursor
+    virtual void seekPlayedTick(int playedTick, bool flushSound = true) { (void)playedTick; (void)flushSound; }
 
     virtual bool actionChecked(const muse::actions::ActionCode& actionCode) const = 0;
     virtual muse::async::Channel<muse::actions::ActionCode> actionCheckedChanged() const = 0;
