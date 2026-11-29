@@ -18,6 +18,8 @@
  */
 #include "analysisdocument.h"
 
+#include <algorithm>
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -43,6 +45,13 @@ static QString shapeName(AnalysisObject::Shape shape)
     case AnalysisObject::Shape::DoubleArrow: return "doublearrow";
     case AnalysisObject::Shape::Curve: return "curve";
     case AnalysisObject::Shape::Bracket: return "bracket";
+    case AnalysisObject::Shape::Diamond: return "diamond";
+    case AnalysisObject::Shape::Pentagon: return "pentagon";
+    case AnalysisObject::Shape::Hexagon: return "hexagon";
+    case AnalysisObject::Shape::Star: return "star";
+    case AnalysisObject::Shape::Callout: return "callout";
+    case AnalysisObject::Shape::CurvedArrow: return "curvedarrow";
+    case AnalysisObject::Shape::Cross: return "cross";
     case AnalysisObject::Shape::Text: return "text";
     case AnalysisObject::Shape::Symbol: return "symbol";
     }
@@ -57,6 +66,10 @@ static bool shapeFromName(const QString& name, AnalysisObject::Shape& shape)
         { "rectangle", AnalysisObject::Shape::Rectangle }, { "highlight", AnalysisObject::Shape::Highlight },
         { "triangle", AnalysisObject::Shape::Triangle }, { "doublearrow", AnalysisObject::Shape::DoubleArrow },
         { "curve", AnalysisObject::Shape::Curve }, { "bracket", AnalysisObject::Shape::Bracket },
+        { "diamond", AnalysisObject::Shape::Diamond }, { "pentagon", AnalysisObject::Shape::Pentagon },
+        { "hexagon", AnalysisObject::Shape::Hexagon }, { "star", AnalysisObject::Shape::Star },
+        { "callout", AnalysisObject::Shape::Callout }, { "curvedarrow", AnalysisObject::Shape::CurvedArrow },
+        { "cross", AnalysisObject::Shape::Cross },
         { "text", AnalysisObject::Shape::Text }, { "symbol", AnalysisObject::Shape::Symbol },
     };
     for (const auto& [n, s] : shapes) {
@@ -106,6 +119,21 @@ bool AnalysisLayerFile::load(const QString& path, AnalysisLayerFile& layer, QStr
         obj.staff = o.value("staff").toInt();
         obj.text = o.value("text").toString();
         obj.textSize = o.value("textSize").toDouble(2.0);
+        obj.rotation = o.value("rotation").toDouble(0.0);
+        if (o.contains("fill")) {
+            obj.fill = QColor(o.value("fill").toString());
+        }
+        obj.opacity = std::clamp(o.value("opacity").toDouble(1.0), 0.05, 1.0);
+        const QString dash = o.value("dash").toString();
+        obj.dash = dash == "dashed" ? AnalysisObject::Dash::Dashed : dash == "dotted" ? AnalysisObject::Dash::Dotted
+                   : AnalysisObject::Dash::Solid;
+        obj.bold = o.value("bold").toBool();
+        obj.italic = o.value("italic").toBool();
+        obj.underline = o.value("underline").toBool();
+        obj.fontFamily = o.value("font").toString();
+        const QString align = o.value("align").toString();
+        obj.align = align == "center" ? AnalysisObject::Align::Center : align == "right" ? AnalysisObject::Align::Right
+                    : AnalysisObject::Align::Left;
         const QJsonArray points = o.value("points").toArray();
         for (int i = 0; i + 1 < points.size(); i += 2) {
             obj.points.emplace_back(points.at(i).toDouble(), points.at(i + 1).toDouble());
@@ -139,6 +167,34 @@ bool AnalysisLayerFile::save(const QString& path, QString* error) const
         if (!obj.text.isEmpty()) {
             o.insert("text", obj.text);
             o.insert("textSize", obj.textSize);
+        }
+        // Only what differs from the defaults
+        if (obj.rotation != 0.0) {
+            o.insert("rotation", qRound(obj.rotation * 10) / 10.0);
+        }
+        if (obj.fill.isValid()) {
+            o.insert("fill", obj.fill.name(QColor::HexArgb));
+        }
+        if (obj.opacity < 1.0) {
+            o.insert("opacity", qRound(obj.opacity * 100) / 100.0);
+        }
+        if (obj.dash != AnalysisObject::Dash::Solid) {
+            o.insert("dash", obj.dash == AnalysisObject::Dash::Dashed ? "dashed" : "dotted");
+        }
+        if (obj.bold) {
+            o.insert("bold", true);
+        }
+        if (obj.italic) {
+            o.insert("italic", true);
+        }
+        if (obj.underline) {
+            o.insert("underline", true);
+        }
+        if (!obj.fontFamily.isEmpty()) {
+            o.insert("font", obj.fontFamily);
+        }
+        if (obj.align != AnalysisObject::Align::Left) {
+            o.insert("align", obj.align == AnalysisObject::Align::Center ? "center" : "right");
         }
         objectsJson.append(o);
     }

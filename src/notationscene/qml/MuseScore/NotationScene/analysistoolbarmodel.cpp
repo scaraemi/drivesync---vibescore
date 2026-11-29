@@ -247,3 +247,65 @@ void AnalysisToolbarModel::exportPdf()
         interactive()->error(muse::trc("notation", "The PDF was not exported"), IInteractive::Text(ret.text()));
     }
 }
+
+bool AnalysisToolbarModel::gridVisible() const
+{
+    return analysisService() && analysisService()->gridVisible();
+}
+
+bool AnalysisToolbarModel::snapToGrid() const
+{
+    return analysisService() && analysisService()->snapToGrid();
+}
+
+double AnalysisToolbarModel::gridSize() const
+{
+    return analysisService() ? analysisService()->gridSize() : 1.0;
+}
+
+QVariantMap AnalysisToolbarModel::selection() const
+{
+    return analysisService() ? analysisService()->selectionProperties() : QVariantMap();
+}
+
+QStringList AnalysisToolbarModel::fontFamilies() const
+{
+    // "" = the app's font; then fonts there on every platform (bundled with the app or common)
+    return { QString(), QStringLiteral("Edwin"), QStringLiteral("FreeSerif"), QStringLiteral("FreeSans"),
+             QStringLiteral("Campania"), QStringLiteral("Leland Text"), QStringLiteral("MuseJazz Text") };
+}
+
+void AnalysisToolbarModel::setGridVisible(bool visible)
+{
+    if (analysisService()) {
+        analysisService()->setGridVisible(visible);
+    }
+}
+
+void AnalysisToolbarModel::setSnapToGrid(bool snap)
+{
+    if (analysisService()) {
+        analysisService()->setSnapToGrid(snap);
+    }
+}
+
+void AnalysisToolbarModel::setGridSize(double spatiums)
+{
+    if (analysisService()) {
+        analysisService()->setGridSize(spatiums);
+    }
+}
+
+void AnalysisToolbarModel::setSelectionProperty(const QString& key, const QVariant& value)
+{
+    if (analysisService()) {
+        analysisService()->setSelectionProperty(key, value);
+    }
+}
+
+void AnalysisToolbarModel::arrangeSelection(bool toFront)
+{
+    if (analysisService()) {
+        analysisService()->arrangeSelection(toFront);
+    }
+}

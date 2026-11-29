@@ -19,10 +19,13 @@
 #pragma once
 
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include <QFileSystemWatcher>
 #include <QObject>
+#include <QRectF>
+#include <QVariantMap>
 #include <QTimer>
 
 #include "async/asyncable.h"
@@ -79,6 +82,17 @@ public:
     void redo() override;
     bool hasSelection() const override;
     void deleteSelection() override;
+    bool gridVisible() const override;
+    void setGridVisible(bool visible) override;
+    bool snapToGrid() const override;
+    void setSnapToGrid(bool snap) override;
+    double gridSize() const override;
+    void setGridSize(double spatiums) override;
+
+    QVariantMap selectionProperties() const override;
+    void setSelectionProperty(const QString& key, const QVariant& value) override;
+    void arrangeSelection(bool toFront) override;
+
     void copySelection() override;
     void cutSelection() override;
     bool canPaste() const override;
@@ -98,6 +112,10 @@ public:
     muse::Ret exportPdf() override;
 
 private:
+    enum class Handle {
+        None, N, S, E, W, NE, NW, SE, SW, Rotate
+    };
+
     struct Layer {
         QString id;
         QString path;
@@ -139,7 +157,18 @@ private:
     AnalysisObject::Shape shapeForTool() const;
 
     void paintObject(muse::draw::Painter* painter, const AnalysisObject& obj, bool selected) const;
-    void paintLayers(muse::draw::Painter* painter, const QRectF& clip = QRectF()) const;
+    void paintSelection(muse::draw::Painter* painter, const AnalysisObject& obj) const;
+    void paintGrid(muse::draw::Painter* painter) const;
+
+    // The selected object
+    AnalysisObject* selectedObject();
+    const AnalysisObject* selectedObject() const;
+    std::vector<std::pair<Handle, QPointF> > handlePositions(const AnalysisObject& obj) const;
+    Handle handleAt(const QPointF& canvasPos) const;
+    void applyHandleDrag(const QPointF& canvasPos);
+    QPointF snapped(const QPointF& canvasPos) const; // to the grid, if snapping is on
+    //! The visible layers; clip: canvas rect (invalid: all). Returns how many objects were drawn.
+    int paintLayers(muse::draw::Painter* painter, const QRectF& clip = QRectF(), bool withSelection = true) const;
 
     bool m_active = false;
     Tool m_tool = Tool::Pen;
@@ -163,6 +192,17 @@ private:
     bool m_moving = false;
     QPointF m_moveStart;
     std::vector<QPointF> m_moveOriginalPoints;
+    QRectF m_moveOriginalBounds;
+    Handle m_handle = Handle::None;          // resizing or rotating with it
+    AnalysisObject m_gestureOriginal;
+    QRectF m_gestureBounds;
+    QPointF m_gesturePress;
+    QString m_lastPropKey;                   // one undo step per slider drag
+    qint64 m_lastPropTime = 0;
+
+    bool m_gridVisible = false;
+    bool m_snapToGrid = false;
+    double m_gridSize = 1.0;                 // staff spaces
     muse::PointF m_textPos;
 
     QFileSystemWatcher m_watcher;

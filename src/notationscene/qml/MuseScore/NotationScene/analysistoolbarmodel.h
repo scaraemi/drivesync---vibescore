@@ -21,6 +21,8 @@
 #include <QColor>
 #include <QObject>
 #include <QVariantList>
+#include <QVariantMap>
+#include <QStringList>
 #include <qqmlintegration.h>
 
 #include "async/asyncable.h"
@@ -47,6 +49,12 @@ class AnalysisToolbarModel : public QObject, public muse::Contextable, public mu
     Q_PROPERTY(bool hasSelection READ hasSelection NOTIFY stateChanged)
     Q_PROPERTY(bool canPaste READ canPaste NOTIFY stateChanged)
     Q_PROPERTY(QVariantList layers READ layers NOTIFY stateChanged)
+    Q_PROPERTY(bool gridVisible READ gridVisible NOTIFY stateChanged)
+    Q_PROPERTY(bool snapToGrid READ snapToGrid NOTIFY stateChanged)
+    Q_PROPERTY(double gridSize READ gridSize NOTIFY stateChanged)
+    //! The selected object's style (see IAnalysisService::selectionProperties); empty without a selection
+    Q_PROPERTY(QVariantMap selection READ selection NOTIFY stateChanged)
+    Q_PROPERTY(QStringList fontFamilies READ fontFamilies CONSTANT)
     Q_PROPERTY(QVariantList colors READ colors CONSTANT)
     Q_PROPERTY(QStringList symbols READ symbols CONSTANT)
 
@@ -59,7 +67,8 @@ public:
     // As IAnalysisService::Tool
     enum Tool {
         Select = 0, Pen, Line, Arrow, Circle, Text, Symbol, Eraser,
-        Rectangle, Highlight, Triangle, DoubleArrow, Curve, Bracket
+        Rectangle, Highlight, Triangle, DoubleArrow, Curve, Bracket,
+        Diamond, Pentagon, Hexagon, Star, Callout, CurvedArrow, Cross
     };
     Q_ENUM(Tool)
 
@@ -80,6 +89,11 @@ public:
     QVariantList layers() const;
     QVariantList colors() const;
     QStringList symbols() const;
+    bool gridVisible() const;
+    bool snapToGrid() const;
+    double gridSize() const;
+    QVariantMap selection() const;
+    QStringList fontFamilies() const;
 
     Q_INVOKABLE void toggle();
     Q_INVOKABLE void setTool(int tool);
@@ -96,6 +110,11 @@ public:
     Q_INVOKABLE void setLayerVisible(const QString& layerId, bool visible);
     Q_INVOKABLE void addText(const QString& text);
     Q_INVOKABLE void exportPdf();
+    Q_INVOKABLE void setGridVisible(bool visible);
+    Q_INVOKABLE void setSnapToGrid(bool snap);
+    Q_INVOKABLE void setGridSize(double spatiums);
+    Q_INVOKABLE void setSelectionProperty(const QString& key, const QVariant& value);
+    Q_INVOKABLE void arrangeSelection(bool toFront);
 
 signals:
     void stateChanged();

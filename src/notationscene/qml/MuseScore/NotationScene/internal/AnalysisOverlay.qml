@@ -144,7 +144,14 @@ Item {
                     { tool: AnalysisToolbarModel.Triangle, title: qsTrc("notation", "Triangle") },
                     { tool: AnalysisToolbarModel.DoubleArrow, title: qsTrc("notation", "Double arrow") },
                     { tool: AnalysisToolbarModel.Curve, title: qsTrc("notation", "Curve") },
-                    { tool: AnalysisToolbarModel.Bracket, title: qsTrc("notation", "Bracket") }
+                    { tool: AnalysisToolbarModel.Bracket, title: qsTrc("notation", "Bracket") },
+                    { tool: AnalysisToolbarModel.Diamond, title: qsTrc("notation", "Diamond") },
+                    { tool: AnalysisToolbarModel.Pentagon, title: qsTrc("notation", "Pentagon") },
+                    { tool: AnalysisToolbarModel.Hexagon, title: qsTrc("notation", "Hexagon") },
+                    { tool: AnalysisToolbarModel.Star, title: qsTrc("notation", "Star") },
+                    { tool: AnalysisToolbarModel.Callout, title: qsTrc("notation", "Speech bubble") },
+                    { tool: AnalysisToolbarModel.CurvedArrow, title: qsTrc("notation", "Curved arrow") },
+                    { tool: AnalysisToolbarModel.Cross, title: qsTrc("notation", "Cross") }
                 ]
 
                 readonly property var current: {
@@ -300,6 +307,39 @@ Item {
                 onClicked: toolbarModel.deleteSelection()
             }
 
+            // Grid: shown or not, snapping, size
+            MenuButton {
+                icon: IconCode.GRID
+                toolTipTitle: qsTrc("notation", "Grid")
+                accentButton: toolbarModel.gridVisible || toolbarModel.snapToGrid
+
+                navigation.panel: navPanel
+                navigation.column: 23
+
+                menuModel: [
+                    { id: "show", title: qsTrc("notation", "Show grid"), checkable: true, checked: toolbarModel.gridVisible },
+                    { id: "snap", title: qsTrc("notation", "Snap to grid"), checkable: true, checked: toolbarModel.snapToGrid },
+                    {},
+                    { id: "size:0.5", title: qsTrc("notation", "Grid: half a space"), checkable: true, checked: toolbarModel.gridSize === 0.5 },
+                    { id: "size:1", title: qsTrc("notation", "Grid: 1 space"), checkable: true, checked: toolbarModel.gridSize === 1 },
+                    { id: "size:2", title: qsTrc("notation", "Grid: 2 spaces"), checkable: true, checked: toolbarModel.gridSize === 2 },
+                    { id: "size:4", title: qsTrc("notation", "Grid: 4 spaces"), checkable: true, checked: toolbarModel.gridSize === 4 }
+                ]
+
+                onHandleMenuItem: function(itemId) {
+                    if (itemId === "show") {
+                        toolbarModel.setGridVisible(!toolbarModel.gridVisible)
+                    } else if (itemId === "snap") {
+                        toolbarModel.setSnapToGrid(!toolbarModel.snapToGrid)
+                    } else if (itemId.startsWith("size:")) {
+                        toolbarModel.setGridSize(Number(itemId.substring(5)))
+                        if (!toolbarModel.gridVisible) {
+                            toolbarModel.setGridVisible(true)
+                        }
+                    }
+                }
+            }
+
             // Layers: show or hide the others', clear one's own, export
             MenuButton {
                 icon: IconCode.EYE_OPEN
@@ -341,6 +381,20 @@ Item {
                 }
             }
         }
+    }
+
+    // The format of the selected drawing
+    AnalysisPropertiesPanel {
+        id: propertiesPanel
+
+        anchors.top: toolbar.bottom
+        anchors.topMargin: 6
+        anchors.right: parent.right
+        anchors.rightMargin: 12
+        width: Math.min(300, root.width - 24)
+
+        analysisModel: toolbarModel
+        visible: toolbarModel.isActive && toolbarModel.hasSelection
     }
 
     // The text of the text tool

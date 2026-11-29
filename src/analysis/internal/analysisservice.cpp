@@ -20,6 +20,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
+
+#include <QtMath>
 
 #include <QCryptographicHash>
 #include <QDir>
@@ -30,6 +33,7 @@
 #include <QLineF>
 #include <QPageSize>
 #include <QPdfWriter>
+#include <QDateTime>
 #include <QSettings>
 #include <QUuid>
 
@@ -49,6 +53,7 @@
 #include "engraving/dom/measure.h"
 #include "engraving/dom/system.h"
 #include "engraving/dom/page.h"
+#include "engraving/dom/mscore.h"
 #include "engraving/types/fraction.h"
 
 #include "notation/inotation.h"
@@ -62,6 +67,10 @@
 using namespace mu::analysis;
 using namespace muse;
 
+static constexpr double TEXT_CHAR_WIDTH = 0.6;   // of the text's height: an estimate of a character's width
+static constexpr double TEXT_LINE_HEIGHT = 1.25;  // of the text's height
+static constexpr double HANDLE_SP = 0.7;          // the size of the resize handles
+static constexpr double ROTATE_HANDLE_SP = 2.5;   // the rotation handle: above the top edge
 static constexpr int SAVE_DELAY_MS = 800;
 static constexpr int SYNC_AFTER_SAVE_MS = 2500;
 static constexpr int RELOAD_DELAY_MS = 500;
@@ -122,6 +131,13 @@ AnalysisService::AnalysisService(const modularity::ContextPtr& iocCtx)
 
 void AnalysisService::init()
 {
+    {
+        QSettings settings;
+        m_gridVisible = settings.value(QStringLiteral("analysis/gridVisible"), false).toBool();
+        m_snapToGrid = settings.value(QStringLiteral("analysis/snapToGrid"), false).toBool();
+        m_gridSize = std::clamp(settings.value(QStringLiteral("analysis/gridSize"), 1.0).toDouble(), 0.25, 8.0);
+    }
+
     globalContext()->currentProjectChanged().onNotify(this, [this]() {
         onProjectChanged();
     });
@@ -667,8 +683,13 @@ QRectF AnalysisService::canvasBounds(const AnalysisObject& obj) const
 
     if (obj.shape == AnalysisObject::Shape::Text || obj.shape == AnalysisObject::Shape::Symbol) {
         const double h = obj.textSize * sp;
-        const double w = std::max(1, int(obj.text.size())) * h * 0.6;
-        return QRectF(points.front(), QSizeF(w, h));
+        const QStringList lines = obj.text.split('\n');
+        int longest = 1;
+        for (const QString& l : lines) {
+            longest = std::max(longest, int(l.size()));
+        }
+        const double w = longest * h * TEXT_CHAR_WIDTH;
+        return QRectF(points.front(), QSizeF(w, h * (1.0 + TEXT_LINE_HEIGHT * (lines.size() - 1))));
     }
 
     std::vector<QPointF> all = points;
@@ -696,8 +717,10 @@ QString AnalysisService::hitTest(const PointF& pos) const
     }
     const double tolerance = HIT_TOLERANCE_SP * spatium();
     for (auto it = mine->file.objects.rbegin(); it != mine->file.objects.rend(); ++it) {
-        const QRectF r = canvasBounds(*it).adjusted(-tolerance, -tolerance, tolerance, tolerance);
-        if (r.contains(toQ(pos))) {
+        const QRectF bounds = canvasBounds(*it);
+        const QRectF r = bounds.adjusted(-tolerance, -tolerance, tolerance, tolerance);
+        // In the object's own (unrotated) frame
+        if (r.contains(rotatedAround(toQ(pos), bounds.center(), -it->rotation))) {
             return it->id;
         }
     }
@@ -724,6 +747,13 @@ AnalysisObject::Shape AnalysisService::shapeForTool() const
     case Tool::DoubleArrow: return AnalysisObject::Shape::DoubleArrow;
     case Tool::Curve: return AnalysisObject::Shape::Curve;
     case Tool::Bracket: return AnalysisObject::Shape::Bracket;
+    case Tool::Diamond: return AnalysisObject::Shape::Diamond;
+    case Tool::Pentagon: return AnalysisObject::Shape::Pentagon;
+    case Tool::Hexagon: return AnalysisObject::Shape::Hexagon;
+    case Tool::Star: return AnalysisObject::Shape::Star;
+    case Tool::Callout: return AnalysisObject::Shape::Callout;
+    case Tool::CurvedArrow: return AnalysisObject::Shape::CurvedArrow;
+    case Tool::Cross: return AnalysisObject::Shape::Cross;
     case Tool::Text: return AnalysisObject::Shape::Text;
     case Tool::Symbol: return AnalysisObject::Shape::Symbol;
     default: return AnalysisObject::Shape::Pen;
@@ -920,6 +950,18 @@ bool AnalysisService::pointerPress(const PointF& pos)
 
     switch (m_tool) {
     case Tool::Select: {
+        // A handle of the selected object: resize or rotate it
+        if (const AnalysisObject* sel = selectedObject()) {
+            const Handle h = handleAt(toQ(pos));
+            if (h != Handle::None) {
+                m_handle = h;
+                m_gestureOriginal = *sel;
+                m_gestureBounds = canvasBounds(*sel);
+                m_gesturePress = toQ(pos);
+                return true;
+            }
+        }
+
         m_selectedId = hitTest(pos);
         if (m_selectedId.isEmpty()) {
             m_pasteAt = toQ(pos); // where Paste puts the copy
@@ -929,6 +971,7 @@ bool AnalysisService::pointerPress(const PointF& pos)
             for (const AnalysisObject& o : mine->file.objects) {
                 if (o.id == m_selectedId) {
                     m_moveOriginalPoints = o.points;
+                    m_moveOriginalBounds = canvasBounds(o);
                 }
             }
             m_moving = true;
@@ -955,7 +998,14 @@ bool AnalysisService::pointerPress(const PointF& pos)
     case Tool::Triangle:
     case Tool::DoubleArrow:
     case Tool::Curve:
-    case Tool::Bracket: {
+    case Tool::Bracket:
+    case Tool::Diamond:
+    case Tool::Pentagon:
+    case Tool::Hexagon:
+    case Tool::Star:
+    case Tool::Callout:
+    case Tool::CurvedArrow:
+    case Tool::Cross: {
         m_draft = AnalysisObject();
         if (!anchorAt(pos, m_draft, m_draftOrigin)) {
             return true;
@@ -964,7 +1014,8 @@ bool AnalysisService::pointerPress(const PointF& pos)
         m_draft.shape = shapeForTool();
         m_draft.color = m_color;
         m_draft.width = m_width;
-        const QPointF p = (toQ(pos) - m_draftOrigin) / spatium();
+        const QPointF canvas = m_draft.shape == AnalysisObject::Shape::Pen ? toQ(pos) : snapped(toQ(pos));
+        const QPointF p = (canvas - m_draftOrigin) / spatium();
         m_draft.points = { p, p };
         if (m_draft.shape == AnalysisObject::Shape::Pen) {
             m_draft.points.pop_back();
@@ -983,8 +1034,15 @@ bool AnalysisService::pointerMove(const PointF& pos)
     }
 
     const double sp = spatium();
+    if (m_handle != Handle::None) {
+        applyHandleDrag(toQ(pos));
+        m_repaintRequested.notify();
+        return true;
+    }
+
     if (m_drawing) {
-        const QPointF p = (toQ(pos) - m_draftOrigin) / sp;
+        const QPointF canvas = m_draft.shape == AnalysisObject::Shape::Pen ? toQ(pos) : snapped(toQ(pos));
+        const QPointF p = (canvas - m_draftOrigin) / sp;
         if (m_draft.shape == AnalysisObject::Shape::Pen) {
             if (QLineF(m_draft.points.back(), p).length() >= PEN_MIN_STEP_SP) {
                 m_draft.points.push_back(p);
@@ -998,7 +1056,12 @@ bool AnalysisService::pointerMove(const PointF& pos)
 
     if (m_moving) {
         Layer* mine = myLayer();
-        const QPointF delta = (toQ(pos) - m_moveStart) / sp;
+        QPointF canvasDelta = toQ(pos) - m_moveStart;
+        if (m_snapToGrid) {
+            const QPointF topLeft = m_moveOriginalBounds.topLeft() + canvasDelta;
+            canvasDelta += snapped(topLeft) - topLeft;
+        }
+        const QPointF delta = canvasDelta / sp;
         for (AnalysisObject& o : mine->file.objects) {
             if (o.id == m_selectedId) {
                 for (size_t i = 0; i < o.points.size() && i < m_moveOriginalPoints.size(); ++i) {
@@ -1032,6 +1095,26 @@ bool AnalysisService::pointerRelease(const PointF& pos)
         if (keep) {
             pushUndo();
             ensureMyLayer().file.objects.push_back(m_draft);
+            changed();
+        } else {
+            m_repaintRequested.notify();
+        }
+        return true;
+    }
+
+    if (m_handle != Handle::None) {
+        m_handle = Handle::None;
+        const AnalysisObject* sel = selectedObject();
+        if (sel && QLineF(toQ(pos), m_gesturePress).length() > 0.05 * sp) {
+            // The undo step is the state before the gesture
+            std::vector<AnalysisObject> before = myLayer()->file.objects;
+            for (AnalysisObject& o : before) {
+                if (o.id == m_gestureOriginal.id) {
+                    o = m_gestureOriginal;
+                }
+            }
+            m_undo.push_back(before);
+            m_redo.clear();
             changed();
         } else {
             m_repaintRequested.notify();
@@ -1140,6 +1223,44 @@ static void drawArrowHead(draw::Painter* painter, const PointF& from, const Poin
     }
 }
 
+static QPointF rotatedAround(const QPointF& p, const QPointF& c, double degrees)
+{
+    if (degrees == 0.0) {
+        return p;
+    }
+    const double a = qDegreesToRadians(degrees);
+    const double ca = std::cos(a);
+    const double sa = std::sin(a);
+    const QPointF d = p - c;
+    return c + QPointF(d.x() * ca - d.y() * sa, d.x() * sa + d.y() * ca);
+}
+
+//! A regular polygon (or a star) in a rectangle, the first corner at the top
+static std::vector<QPointF> polygonIn(const QRectF& r, int corners, bool star)
+{
+    std::vector<QPointF> pts;
+    const QPointF c = r.center();
+    const double rx = r.width() / 2;
+    const double ry = r.height() / 2;
+    const int n = star ? corners * 2 : corners;
+    for (int k = 0; k < n; ++k) {
+        const double a = -M_PI / 2 + 2 * M_PI * k / n;
+        const double f = (star && (k % 2)) ? 0.45 : 1.0;
+        pts.emplace_back(c.x() + rx * f * std::cos(a), c.y() + ry * f * std::sin(a));
+    }
+    pts.push_back(pts.front());
+    return pts;
+}
+
+//! A speech bubble: the box in the top 80 %, the tail towards the bottom left
+static std::vector<QPointF> calloutIn(const QRectF& r)
+{
+    const double bottom = r.top() + r.height() * 0.8;
+    return { r.topLeft(), r.topRight(), QPointF(r.right(), bottom), QPointF(r.left() + r.width() * 0.4, bottom),
+             QPointF(r.left() + r.width() * 0.15, r.bottom()), QPointF(r.left() + r.width() * 0.22, bottom),
+             QPointF(r.left(), bottom), r.topLeft() };
+}
+
 void AnalysisService::paintObject(draw::Painter* painter, const AnalysisObject& obj, bool selected) const
 {
     const std::vector<QPointF> qpoints = canvasPoints(obj);
@@ -1153,11 +1274,42 @@ void AnalysisService::paintObject(draw::Painter* painter, const AnalysisObject& 
     }
 
     const double sp = spatium();
-    const Color color = Color::fromQColor(obj.color);
-    draw::Pen pen(color, std::max(0.5, obj.width * sp), draw::PenStyle::SolidLine, draw::PenCapStyle::RoundCap,
-                  draw::PenJoinStyle::RoundJoin);
+    Q_UNUSED(selected) // the selection is drawn on top, in paint()
+
+    // Rotation: around the centre of the (unrotated) bounds
+    painter->save();
+    if (obj.rotation != 0.0) {
+        const QPointF c = canvasBounds(obj).center();
+        painter->translate(c.x(), c.y());
+        painter->rotate(obj.rotation);
+        painter->translate(-c.x(), -c.y());
+    }
+
+    QColor lineColor = obj.color;
+    lineColor.setAlphaF(lineColor.alphaF() * obj.opacity);
+    const Color color = Color::fromQColor(lineColor);
+    const draw::PenStyle style = obj.dash == AnalysisObject::Dash::Dashed ? draw::PenStyle::DashLine
+                                 : obj.dash == AnalysisObject::Dash::Dotted ? draw::PenStyle::DotLine
+                                 : draw::PenStyle::SolidLine;
+    draw::Pen pen(color, std::max(0.5, obj.width * sp), style, draw::PenCapStyle::RoundCap, draw::PenJoinStyle::RoundJoin);
     painter->setPen(pen);
-    painter->setBrush(draw::BrushStyle::NoBrush);
+    if (obj.fill.isValid() && AnalysisObject::isClosed(obj.shape) && obj.shape != AnalysisObject::Shape::Highlight) {
+        QColor fill = obj.fill;
+        fill.setAlphaF(fill.alphaF() * obj.opacity);
+        painter->setBrush(draw::Brush(Color::fromQColor(fill)));
+    } else {
+        painter->setBrush(draw::BrushStyle::NoBrush);
+    }
+
+    auto polygon = [painter](const std::vector<QPointF>& q) {
+        std::vector<PointF> pts;
+        pts.reserve(q.size());
+        for (const QPointF& p : q) {
+            pts.push_back(PointF::fromQPointF(p));
+        }
+        painter->drawPolygon(pts.data(), pts.size());
+    };
+    const QRectF box = QRectF(qpoints.front(), qpoints.back()).normalized();
 
     switch (obj.shape) {
     case AnalysisObject::Shape::Pen:
@@ -1185,8 +1337,9 @@ void AnalysisService::paintObject(draw::Painter* painter, const AnalysisObject& 
     }
     case AnalysisObject::Shape::Highlight: {
         const RectF r = RectF(points.front(), points.back()).normalized();
-        Color fill = color;
-        fill.setAlpha(70);
+        QColor tint = obj.fill.isValid() ? obj.fill : obj.color;
+        tint.setAlphaF(0.28 * obj.opacity);
+        const Color fill = Color::fromQColor(tint);
         painter->setNoPen();
         painter->setBrush(draw::Brush(fill));
         painter->drawRoundedRect(r, 0.2 * sp, 0.2 * sp);
@@ -1196,9 +1349,41 @@ void AnalysisService::paintObject(draw::Painter* painter, const AnalysisObject& 
     }
     case AnalysisObject::Shape::Triangle: {
         const RectF r = RectF(points.front(), points.back()).normalized();
-        const PointF tri[4] = { PointF(r.center().x(), r.top()), PointF(r.right(), r.bottom()), PointF(r.left(), r.bottom()),
-                                PointF(r.center().x(), r.top()) };
-        painter->drawPolyline(tri, 4);
+        polygon({ QPointF(r.center().x(), r.top()), QPointF(r.right(), r.bottom()), QPointF(r.left(), r.bottom()) });
+        break;
+    }
+    case AnalysisObject::Shape::Diamond:
+        polygon({ QPointF(box.center().x(), box.top()), QPointF(box.right(), box.center().y()),
+                  QPointF(box.center().x(), box.bottom()), QPointF(box.left(), box.center().y()) });
+        break;
+    case AnalysisObject::Shape::Pentagon:
+        polygon(polygonIn(box, 5, false));
+        break;
+    case AnalysisObject::Shape::Hexagon:
+        polygon(polygonIn(box, 6, false));
+        break;
+    case AnalysisObject::Shape::Star:
+        polygon(polygonIn(box, 5, true));
+        break;
+    case AnalysisObject::Shape::Callout:
+        polygon(calloutIn(box));
+        break;
+    case AnalysisObject::Shape::CurvedArrow: {
+        QPointF c1, c2;
+        curveControls(qpoints.front(), qpoints.back(), c1, c2);
+        draw::PainterPath path;
+        path.moveTo(points.front());
+        path.cubicTo(PointF::fromQPointF(c1), PointF::fromQPointF(c2), points.back());
+        painter->setBrush(draw::BrushStyle::NoBrush);
+        painter->drawPath(path);
+        drawArrowHead(painter, PointF::fromQPointF(c2), points.back(), std::max(0.8 * sp, obj.width * sp * 4));
+        break;
+    }
+    case AnalysisObject::Shape::Cross: {
+        const PointF a[2] = { PointF::fromQPointF(box.topLeft()), PointF::fromQPointF(box.bottomRight()) };
+        const PointF b[2] = { PointF::fromQPointF(box.topRight()), PointF::fromQPointF(box.bottomLeft()) };
+        painter->drawPolyline(a, 2);
+        painter->drawPolyline(b, 2);
         break;
     }
     case AnalysisObject::Shape::DoubleArrow: {
@@ -1230,28 +1415,406 @@ void AnalysisService::paintObject(draw::Painter* painter, const AnalysisObject& 
     }
     case AnalysisObject::Shape::Text:
     case AnalysisObject::Shape::Symbol: {
-        draw::Font font(draw::Font::FontFamily(u"Edwin"), draw::Font::Type::Text);
+        const QString family = obj.fontFamily.isEmpty() || obj.shape == AnalysisObject::Shape::Symbol
+                               ? QStringLiteral("Edwin") : obj.fontFamily;
+        draw::Font font(draw::Font::FontFamily(String::fromQString(family)), draw::Font::Type::Text);
         const double heightCanvas = obj.textSize * sp;
         // The painter scales point sizes from the engraving's 1200 DPI
         font.setPointSizeF(heightCanvas * 72.0 / 1200.0);
+        font.setBold(obj.bold);
+        font.setItalic(obj.italic);
+        font.setUnderline(obj.underline);
         painter->setFont(font);
-        const PointF baseline(points.front().x(), points.front().y() + heightCanvas * 0.8);
-        painter->drawText(baseline, String::fromQString(obj.text));
+
+        const QStringList lines = obj.text.split('\n');
+        const QRectF b = canvasBounds(obj);
+        for (int k = 0; k < lines.size(); ++k) {
+            const double lineWidth = lines.at(k).size() * heightCanvas * TEXT_CHAR_WIDTH;
+            double x = b.left();
+            if (obj.align == AnalysisObject::Align::Center) {
+                x = b.center().x() - lineWidth / 2;
+            } else if (obj.align == AnalysisObject::Align::Right) {
+                x = b.right() - lineWidth;
+            }
+            const PointF baseline(x, points.front().y() + heightCanvas * (0.8 + TEXT_LINE_HEIGHT * k));
+            painter->drawText(baseline, String::fromQString(lines.at(k)));
+        }
         break;
     }
     }
 
-    if (selected) {
-        const QRectF b = canvasBounds(obj).adjusted(-0.3 * sp, -0.3 * sp, 0.3 * sp, 0.3 * sp);
-        draw::Pen dashed(Color(30, 120, 255), std::max(0.5, 0.08 * sp), draw::PenStyle::DashLine);
-        painter->setPen(dashed);
-        painter->setBrush(draw::BrushStyle::NoBrush);
-        painter->drawRoundedRect(RectF::fromQRectF(b), 0.2 * sp, 0.2 * sp);
+    painter->restore();
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The selected object: handles, style
+
+AnalysisObject* AnalysisService::selectedObject()
+{
+    Layer* mine = myLayer();
+    if (!mine || m_selectedId.isEmpty()) {
+        return nullptr;
+    }
+    for (AnalysisObject& o : mine->file.objects) {
+        if (o.id == m_selectedId) {
+            return &o;
+        }
+    }
+    return nullptr;
+}
+
+const AnalysisObject* AnalysisService::selectedObject() const
+{
+    return const_cast<AnalysisService*>(this)->selectedObject();
+}
+
+std::vector<std::pair<AnalysisService::Handle, QPointF> > AnalysisService::handlePositions(const AnalysisObject& obj) const
+{
+    const double sp = spatium();
+    const QRectF b = canvasBounds(obj).adjusted(-0.3 * sp, -0.3 * sp, 0.3 * sp, 0.3 * sp);
+    const QPointF c = b.center();
+    std::vector<std::pair<Handle, QPointF> > handles = {
+        { Handle::NW, b.topLeft() }, { Handle::N, QPointF(c.x(), b.top()) }, { Handle::NE, b.topRight() },
+        { Handle::E, QPointF(b.right(), c.y()) }, { Handle::SE, b.bottomRight() },
+        { Handle::S, QPointF(c.x(), b.bottom()) }, { Handle::SW, b.bottomLeft() }, { Handle::W, QPointF(b.left(), c.y()) },
+        { Handle::Rotate, QPointF(c.x(), b.top() - ROTATE_HANDLE_SP * sp) },
+    };
+    for (auto& h : handles) {
+        h.second = rotatedAround(h.second, canvasBounds(obj).center(), obj.rotation);
+    }
+    return handles;
+}
+
+AnalysisService::Handle AnalysisService::handleAt(const QPointF& pos) const
+{
+    const AnalysisObject* sel = selectedObject();
+    if (!sel) {
+        return Handle::None;
+    }
+    // Touch needs a bigger target than the drawn square
+    const double radius = std::max(HANDLE_SP * 1.6, 1.0) * spatium();
+    for (const auto& h : handlePositions(*sel)) {
+        if (QLineF(h.second, pos).length() <= radius) {
+            return h.first;
+        }
+    }
+    return Handle::None;
+}
+
+void AnalysisService::applyHandleDrag(const QPointF& pos)
+{
+    AnalysisObject* obj = selectedObject();
+    if (!obj) {
+        return;
+    }
+    const double sp = spatium();
+    const QRectF ob = m_gestureBounds;
+    const QPointF center = ob.center();
+
+    if (m_handle == Handle::Rotate) {
+        const QPointF a = m_gesturePress - center;
+        const QPointF b = pos - center;
+        double angle = m_gestureOriginal.rotation
+                       + qRadiansToDegrees(std::atan2(b.y(), b.x()) - std::atan2(a.y(), a.x()));
+        angle = std::fmod(angle + 360.0, 360.0);
+        // Straight angles attract (all multiples of 15 degrees with the grid's snapping)
+        const double step = m_snapToGrid ? 15.0 : 45.0;
+        const double nearest = std::round(angle / step) * step;
+        if (m_snapToGrid || std::abs(angle - nearest) < 4.0) {
+            angle = nearest;
+        }
+        if (angle >= 360.0) {
+            angle -= 360.0;
+        }
+        obj->rotation = angle;
+        return;
+    }
+
+    // Resize, in the object's own frame (unrotated)
+    QPointF p = rotatedAround(pos, center, -m_gestureOriginal.rotation);
+    if (m_gestureOriginal.rotation == 0.0) {
+        p = snapped(p);
+    }
+    QRectF nb = ob;
+    switch (m_handle) {
+    case Handle::NW: nb.setTopLeft(p); break;
+    case Handle::N: nb.setTop(p.y()); break;
+    case Handle::NE: nb.setTopRight(p); break;
+    case Handle::E: nb.setRight(p.x()); break;
+    case Handle::SE: nb.setBottomRight(p); break;
+    case Handle::S: nb.setBottom(p.y()); break;
+    case Handle::SW: nb.setBottomLeft(p); break;
+    case Handle::W: nb.setLeft(p.x()); break;
+    default: return;
+    }
+    const double minSize = 0.3 * sp;
+    if (nb.width() < minSize) {
+        (m_handle == Handle::W || m_handle == Handle::NW || m_handle == Handle::SW) ? nb.setLeft(nb.right() - minSize)
+        : nb.setRight(nb.left() + minSize);
+    }
+    if (nb.height() < minSize) {
+        (m_handle == Handle::N || m_handle == Handle::NW || m_handle == Handle::NE) ? nb.setTop(nb.bottom() - minSize)
+        : nb.setBottom(nb.top() + minSize);
+    }
+
+    const std::optional<QPointF> origin = originOf(m_gestureOriginal);
+    if (!origin) {
+        return;
+    }
+    const bool isText = m_gestureOriginal.shape == AnalysisObject::Shape::Text
+                        || m_gestureOriginal.shape == AnalysisObject::Shape::Symbol;
+    const double sx = ob.width() > 0 ? nb.width() / ob.width() : 1.0;
+    const double sy = ob.height() > 0 ? nb.height() / ob.height() : 1.0;
+    if (isText) {
+        // Text grows and shrinks with the height (and keeps its proportions)
+        const double f = (m_handle == Handle::E || m_handle == Handle::W) ? sx : sy;
+        obj->textSize = std::clamp(m_gestureOriginal.textSize * f, 0.5, 20.0);
+        const QPointF topLeft(nb.left(), nb.top());
+        obj->points = { (topLeft - *origin) / sp };
+        return;
+    }
+    obj->points.clear();
+    for (const QPointF& rel : m_gestureOriginal.points) {
+        const QPointF c = *origin + rel * sp;
+        const QPointF mapped(nb.left() + (c.x() - ob.left()) * sx, nb.top() + (c.y() - ob.top()) * sy);
+        obj->points.push_back((mapped - *origin) / sp);
     }
 }
 
-void AnalysisService::paintLayers(draw::Painter* painter, const QRectF& clip) const
+// The grid: from each page's top left corner
+QPointF AnalysisService::snapped(const QPointF& canvasPos) const
 {
+    if (!m_snapToGrid) {
+        return canvasPos;
+    }
+    const engraving::Score* s = score();
+    if (!s || s->pages().empty()) {
+        return canvasPos;
+    }
+    const engraving::Page* page = s->pages().front();
+    double best = std::numeric_limits<double>::max();
+    for (const engraving::Page* pg : s->pages()) {
+        const QRectF r(toQ(pg->pos()), pg->ldata()->bbox().size().toQSizeF());
+        const double d = r.contains(canvasPos) ? 0.0 : QLineF(r.center(), canvasPos).length();
+        if (d < best) {
+            best = d;
+            page = pg;
+        }
+    }
+    const double step = m_gridSize * spatium();
+    if (step <= 0) {
+        return canvasPos;
+    }
+    const QPointF o = toQ(page->pos());
+    return QPointF(o.x() + std::round((canvasPos.x() - o.x()) / step) * step,
+                   o.y() + std::round((canvasPos.y() - o.y()) / step) * step);
+}
+
+void AnalysisService::paintGrid(draw::Painter* painter) const
+{
+    const engraving::Score* s = score();
+    const double step = m_gridSize * spatium();
+    if (!s || step <= 0) {
+        return;
+    }
+    painter->save();
+    painter->setPen(draw::Pen(Color(60, 130, 230, 55), std::max(0.5, 0.04 * spatium())));
+    painter->setBrush(draw::BrushStyle::NoBrush);
+    for (const engraving::Page* page : s->pages()) {
+        const QRectF r(toQ(page->pos()), page->ldata()->bbox().size().toQSizeF());
+        std::vector<LineF> lines;
+        for (double x = r.left(); x <= r.right(); x += step) {
+            lines.emplace_back(PointF(x, r.top()), PointF(x, r.bottom()));
+        }
+        for (double y = r.top(); y <= r.bottom(); y += step) {
+            lines.emplace_back(PointF(r.left(), y), PointF(r.right(), y));
+        }
+        painter->drawLines(lines);
+    }
+    painter->restore();
+}
+
+void AnalysisService::paintSelection(draw::Painter* painter, const AnalysisObject& obj) const
+{
+    const double sp = spatium();
+    const QRectF b = canvasBounds(obj).adjusted(-0.3 * sp, -0.3 * sp, 0.3 * sp, 0.3 * sp);
+    const QPointF c = canvasBounds(obj).center();
+    painter->save();
+    painter->translate(c.x(), c.y());
+    painter->rotate(obj.rotation);
+    painter->translate(-c.x(), -c.y());
+
+    const Color blue(30, 120, 255);
+    painter->setPen(draw::Pen(blue, std::max(0.5, 0.07 * sp), draw::PenStyle::DashLine));
+    painter->setBrush(draw::BrushStyle::NoBrush);
+    painter->drawRect(RectF::fromQRectF(b));
+    // The rotation handle, on a stem above the top edge
+    const PointF top(b.center().x(), b.top());
+    const PointF knob(b.center().x(), b.top() - ROTATE_HANDLE_SP * sp);
+    painter->drawLine(top, knob);
+    painter->restore();
+
+    painter->save();
+    painter->setPen(draw::Pen(blue, std::max(0.5, 0.06 * sp)));
+    painter->setBrush(draw::Brush(Color::WHITE));
+    const double h = HANDLE_SP * sp;
+    for (const auto& handle : handlePositions(obj)) {
+        const RectF r(handle.second.x() - h / 2, handle.second.y() - h / 2, h, h);
+        if (handle.first == Handle::Rotate) {
+            painter->setBrush(draw::Brush(blue));
+            painter->drawEllipse(r);
+            painter->setBrush(draw::Brush(Color::WHITE));
+        } else {
+            painter->drawRect(r);
+        }
+    }
+    painter->restore();
+}
+
+bool AnalysisService::gridVisible() const { return m_gridVisible; }
+
+void AnalysisService::setGridVisible(bool visible)
+{
+    m_gridVisible = visible;
+    QSettings().setValue(QStringLiteral("analysis/gridVisible"), visible);
+    m_stateChanged.notify();
+    m_repaintRequested.notify();
+}
+
+bool AnalysisService::snapToGrid() const { return m_snapToGrid; }
+
+void AnalysisService::setSnapToGrid(bool snap)
+{
+    m_snapToGrid = snap;
+    QSettings().setValue(QStringLiteral("analysis/snapToGrid"), snap);
+    m_stateChanged.notify();
+}
+
+double AnalysisService::gridSize() const { return m_gridSize; }
+
+void AnalysisService::setGridSize(double spatiums)
+{
+    m_gridSize = std::clamp(spatiums, 0.25, 8.0);
+    QSettings().setValue(QStringLiteral("analysis/gridSize"), m_gridSize);
+    m_stateChanged.notify();
+    m_repaintRequested.notify();
+}
+
+static QString colorText(const QColor& c)
+{
+    return c.isValid() ? c.name(QColor::HexArgb) : QString();
+}
+
+QVariantMap AnalysisService::selectionProperties() const
+{
+    const AnalysisObject* o = selectedObject();
+    if (!o) {
+        return {};
+    }
+    const bool isText = o->shape == AnalysisObject::Shape::Text || o->shape == AnalysisObject::Shape::Symbol;
+    return {
+        { "shape", int(o->shape) },
+        { "closed", AnalysisObject::isClosed(o->shape) && o->shape != AnalysisObject::Shape::Highlight },
+        { "isText", isText },
+        { "isPlainText", o->shape == AnalysisObject::Shape::Text },
+        { "color", colorText(o->color) },
+        { "fill", colorText(o->fill) },
+        { "opacity", o->opacity },
+        { "width", o->width },
+        { "dash", o->dash == AnalysisObject::Dash::Dashed ? "dashed" : o->dash == AnalysisObject::Dash::Dotted ? "dotted" : "solid" },
+        { "rotation", o->rotation },
+        { "text", o->text },
+        { "textSize", o->textSize },
+        { "bold", o->bold },
+        { "italic", o->italic },
+        { "underline", o->underline },
+        { "font", o->fontFamily },
+        { "align", o->align == AnalysisObject::Align::Center ? "center" : o->align == AnalysisObject::Align::Right ? "right" : "left" },
+    };
+}
+
+void AnalysisService::setSelectionProperty(const QString& key, const QVariant& value)
+{
+    AnalysisObject* o = selectedObject();
+    if (!o) {
+        return;
+    }
+    // Dragging a slider: one undo step for the whole drag
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (key != m_lastPropKey || now - m_lastPropTime > 1500) {
+        pushUndo();
+        o = selectedObject();
+        if (!o) {
+            return;
+        }
+    }
+    m_lastPropKey = key;
+    m_lastPropTime = now;
+
+    if (key == "color") {
+        o->color = QColor(value.toString());
+    } else if (key == "fill") {
+        o->fill = value.toString().isEmpty() ? QColor() : QColor(value.toString());
+    } else if (key == "opacity") {
+        o->opacity = std::clamp(value.toDouble(), 0.05, 1.0);
+    } else if (key == "width") {
+        o->width = std::clamp(value.toDouble(), 0.05, 2.0);
+    } else if (key == "dash") {
+        const QString d = value.toString();
+        o->dash = d == "dashed" ? AnalysisObject::Dash::Dashed : d == "dotted" ? AnalysisObject::Dash::Dotted
+                  : AnalysisObject::Dash::Solid;
+    } else if (key == "rotation") {
+        o->rotation = std::fmod(std::fmod(value.toDouble(), 360.0) + 360.0, 360.0);
+    } else if (key == "text") {
+        const QString t = value.toString();
+        if (!t.trimmed().isEmpty()) {
+            o->text = t;
+        }
+    } else if (key == "textSize") {
+        o->textSize = std::clamp(value.toDouble(), 0.5, 20.0);
+    } else if (key == "bold") {
+        o->bold = value.toBool();
+    } else if (key == "italic") {
+        o->italic = value.toBool();
+    } else if (key == "underline") {
+        o->underline = value.toBool();
+    } else if (key == "font") {
+        o->fontFamily = value.toString();
+    } else if (key == "align") {
+        const QString a = value.toString();
+        o->align = a == "center" ? AnalysisObject::Align::Center : a == "right" ? AnalysisObject::Align::Right
+                   : AnalysisObject::Align::Left;
+    } else {
+        return;
+    }
+    changed();
+}
+
+void AnalysisService::arrangeSelection(bool toFront)
+{
+    Layer* mine = myLayer();
+    if (!mine || m_selectedId.isEmpty()) {
+        return;
+    }
+    auto& objs = mine->file.objects;
+    auto it = std::find_if(objs.begin(), objs.end(), [this](const AnalysisObject& o) { return o.id == m_selectedId; });
+    if (it == objs.end()) {
+        return;
+    }
+    pushUndo();
+    AnalysisObject obj = *it;
+    objs.erase(std::find_if(objs.begin(), objs.end(), [this](const AnalysisObject& o) { return o.id == m_selectedId; }));
+    if (toFront) {
+        objs.push_back(obj);
+    } else {
+        objs.insert(objs.begin(), obj);
+    }
+    changed();
+}
+
+int AnalysisService::paintLayers(draw::Painter* painter, const QRectF& clip, bool withSelection) const
+{
+    int count = 0;
     painter->save();
     painter->setAntialiasing(true);
     // Others below, mine on top
@@ -1260,13 +1823,16 @@ void AnalysisService::paintLayers(draw::Painter* painter, const QRectF& clip) co
             continue;
         }
         for (const AnalysisObject& obj : it->file.objects) {
-            if (clip.isValid() && !canvasBounds(obj).intersects(clip)) {
+            // A straight line has an empty bounding box: a margin, so that it still meets the clip
+            if (clip.isValid() && !canvasBounds(obj).adjusted(-1, -1, 1, 1).intersects(clip)) {
                 continue;
             }
-            paintObject(painter, obj, it->mine && obj.id == m_selectedId);
+            paintObject(painter, obj, withSelection && it->mine && obj.id == m_selectedId);
+            ++count;
         }
     }
     painter->restore();
+    return count;
 }
 
 void AnalysisService::paint(draw::Painter* painter)
@@ -1274,7 +1840,13 @@ void AnalysisService::paint(draw::Painter* painter)
     if (!isActive()) {
         return;
     }
+    if (m_gridVisible) {
+        paintGrid(painter);
+    }
     paintLayers(painter);
+    if (const AnalysisObject* sel = selectedObject()) {
+        paintSelection(painter, *sel);
+    }
     if (m_drawing) {
         painter->save();
         painter->setAntialiasing(true);
@@ -1348,13 +1920,22 @@ Ret AnalysisService::exportPdf()
             opt.printPageBackground = true;
             notation->painting()->paintPdf(&painter, opt);
 
-            // The page is drawn in its own coordinates: the analysis too
+            // The analysis on the page, with its own transform (not whatever the score's painting left): the page
+            // in engraving units (1200 DPI) on the PDF page, the canvas moved so that this page is at 0,0
             const engraving::Page* page = pages.at(i);
-            const QRectF pageRect = QRectF(toQ(page->pos()), page->ldata()->bbox().size().toQSizeF());
+            const RectF pageBox = page->ldata()->bbox();
+            const QRectF pageRect = QRectF(toQ(page->pos()), pageBox.size().toQSizeF());
             painter.save();
+            painter.setClipping(false);
+            painter.setWorldTransform(draw::Transform());
+            painter.setViewport(RectF(0.0, 0.0, std::lrint(pageSize.width() * pdf.logicalDpiX()),
+                                      std::lrint(pageSize.height() * pdf.logicalDpiY())));
+            painter.setWindow(RectF(0.0, 0.0, std::lrint(pageSize.width() * engraving::DPI),
+                                    std::lrint(pageSize.height() * engraving::DPI)));
             painter.translate(-page->pos().x(), -page->pos().y());
-            paintLayers(&painter, pageRect);
+            const int drawn = paintLayers(&painter, pageRect, false);
             painter.restore();
+            LOGI() << "Analysis PDF: page " << i + 1 << ", " << drawn << " objects";
         }
         painter.endDraw();
     }

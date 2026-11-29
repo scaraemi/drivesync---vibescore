@@ -43,7 +43,39 @@ struct AnalysisObject {
         DoubleArrow,
         Curve,       // an arc from one point to the other, like a slur
         Bracket,     // a square bracket under (or over) a group
+        // Two points as well
+        Diamond,
+        Pentagon,
+        Hexagon,
+        Star,
+        Callout,     // a speech bubble, its tail at the bottom left
+        CurvedArrow,
+        Cross,
     };
+
+    enum class Dash {
+        Solid,
+        Dashed,
+        Dotted,
+    };
+
+    enum class Align {
+        Left,
+        Center,
+        Right,
+    };
+
+    //! Closed shapes, which can be filled
+    static bool isClosed(Shape s)
+    {
+        switch (s) {
+        case Shape::Circle: case Shape::Rectangle: case Shape::Highlight: case Shape::Triangle: case Shape::Diamond:
+        case Shape::Pentagon: case Shape::Hexagon: case Shape::Star: case Shape::Callout:
+            return true;
+        default:
+            return false;
+        }
+    }
 
     QString id;
     Shape shape = Shape::Pen;
@@ -55,6 +87,17 @@ struct AnalysisObject {
     std::vector<QPointF> points;  // staff spaces from the anchor
     QString text;                 // Text, Symbol
     double textSize = 2.0;        // staff spaces (height)
+
+    // Style (added later; defaults = how older files look)
+    double rotation = 0.0;        // degrees, clockwise, around the centre of the bounds
+    QColor fill;                  // invalid: not filled
+    double opacity = 1.0;         // 0..1
+    Dash dash = Dash::Solid;
+    bool bold = false;            // Text
+    bool italic = false;
+    bool underline = false;
+    QString fontFamily;           // empty: the app's font
+    Align align = Align::Left;
 };
 
 //! One person's layer on one score: "<score>.<author id>.vsanalysis", JSON

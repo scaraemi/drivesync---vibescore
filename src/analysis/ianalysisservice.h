@@ -19,6 +19,7 @@
 #pragma once
 
 #include <QColor>
+#include <QVariantMap>
 #include <QList>
 #include <QString>
 
@@ -62,6 +63,13 @@ public:
         DoubleArrow,
         Curve,
         Bracket,
+        Diamond,
+        Pentagon,
+        Hexagon,
+        Star,
+        Callout,
+        CurvedArrow,
+        Cross,
     };
 
     struct LayerInfo {
@@ -103,6 +111,22 @@ public:
 
     //! Copy and paste of the drawings (inside the app, also from one score to another). Paste puts the copy where
     //! the last tap on an empty spot was, or next to the original.
+    //! The grid over the pages (staff spaces), shown or not; with snapping, drawing, moving and resizing follow it
+    virtual bool gridVisible() const = 0;
+    virtual void setGridVisible(bool visible) = 0;
+    virtual bool snapToGrid() const = 0;
+    virtual void setSnapToGrid(bool snap) = 0;
+    virtual double gridSize() const = 0;
+    virtual void setGridSize(double spatiums) = 0;
+
+    //! The style of the selected object, for the properties panel. Keys: shape, closed, isText, color, fill ("" =
+    //! none), opacity, width, dash (solid, dashed, dotted), rotation, text, textSize, bold, italic, underline, font,
+    //! align (left, center, right). Empty without a selection.
+    virtual QVariantMap selectionProperties() const = 0;
+    virtual void setSelectionProperty(const QString& key, const QVariant& value) = 0;
+    //! In front of the others (or behind them)
+    virtual void arrangeSelection(bool toFront) = 0;
+
     virtual void copySelection() = 0;
     virtual void cutSelection() = 0;
     virtual bool canPaste() const = 0;
