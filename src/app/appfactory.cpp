@@ -267,6 +267,10 @@
 #include "drive/drivemodule.h"
 #include "analysis/analysismodule.h"
 #endif
+
+#ifdef MUE_APP_HAS_DAWBRIDGE
+#include "dawbridge/dawbridgemodule.h"
+#endif
 #ifdef MUE_CONFIGURATION_IS_APPMOBILE
 #include "mobile/mobilemodule.h"
 #endif
@@ -431,6 +435,9 @@ std::shared_ptr<muse::IApplication> AppFactory::newGuiApp(const CmdOptions& opti
 #ifdef MUE_APP_HAS_DRIVE
     app->addModule(new mu::drive::DriveModule());
     app->addModule(new mu::analysis::AnalysisModule());
+#endif
+#ifdef MUE_APP_HAS_DAWBRIDGE
+    app->addModule(new mu::dawbridge::DawBridgeModule());
 #endif
 
     return app;

@@ -191,8 +191,12 @@ add_to_link_if_exists(project)
 add_to_link_if_exists(mobile)
 add_to_link_if_exists(drive)
 add_to_link_if_exists(analysis)
+add_to_link_if_exists(dawbridge)
 if (TARGET drive)
     set(MUE_APP_HAS_DRIVE ON)
+endif()
+if (TARGET dawbridge)
+    set(MUE_APP_HAS_DAWBRIDGE ON)
 endif()
 
 
@@ -318,6 +322,9 @@ target_include_directories(MuseScoreStudio PRIVATE
 
 target_link_libraries(MuseScoreStudio PRIVATE ${LINK_LIB} ${COVERAGE_LINK_FLAGS})
 
+if (MUE_APP_HAS_DAWBRIDGE)
+    target_compile_definitions(MuseScoreStudio PRIVATE MUE_APP_HAS_DAWBRIDGE)
+endif()
 if (MUE_APP_HAS_DRIVE)
     target_compile_definitions(MuseScoreStudio PRIVATE MUE_APP_HAS_DRIVE)
 endif()
