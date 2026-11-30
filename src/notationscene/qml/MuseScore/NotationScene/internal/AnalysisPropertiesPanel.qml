@@ -33,9 +33,15 @@ Rectangle {
 
     readonly property var sel: analysisModel.selection
     readonly property bool hasSel: sel !== undefined && sel.shape !== undefined
+    readonly property bool isText: hasSel && sel.isText === true
+    readonly property bool isSpline: hasSel && sel.isSpline === true
 
-    implicitWidth: 300
-    implicitHeight: Math.min(flick.contentHeight + 16, 520)
+    // Every row fits this width: labels above their controls, buttons sharing the width
+    readonly property real contentWidth: width - 20
+
+    implicitWidth: 320
+    implicitHeight: Math.min(column.implicitHeight + 20, maxHeight)
+    property real maxHeight: 600
 
     color: ui.theme.backgroundPrimaryColor
     border.color: ui.theme.strokeColor
@@ -46,33 +52,122 @@ Rectangle {
         analysisModel.setSelectionProperty(key, value)
     }
 
+    function share(count) {
+        return (root.contentWidth - 6 * (count - 1)) / count
+    }
+
     Flickable {
         id: flick
 
         anchors.fill: parent
-        anchors.margins: 8
+        anchors.margins: 10
+        contentWidth: width
         contentHeight: column.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
 
-        ColumnLayout {
+        Column {
             id: column
 
-            width: flick.width
+            width: root.contentWidth
             spacing: 8
             visible: root.hasSel
 
             StyledTextLabel {
+                width: root.contentWidth
                 text: qsTrc("notation", "Format")
-                font: ui.theme.bodyBoldFont
+                font: ui.theme.largeBodyBoldFont
                 horizontalAlignment: Text.AlignLeft
             }
 
-            // Text
+            // ---- Points: the curve's own tools
+            StyledTextLabel {
+                width: root.contentWidth
+                horizontalAlignment: Text.AlignLeft
+                font: ui.theme.bodyBoldFont
+                visible: root.isSpline || (root.hasSel && root.sel.canEditPoints === true)
+                text: qsTrc("notation", "Points")
+            }
+
+            FlatButton {
+                width: root.contentWidth
+                visible: root.hasSel && root.sel.canEditPoints === true
+                text: qsTrc("notation", "Edit points (deform)")
+                toolTipTitle: qsTrc("notation", "Every corner becomes a point you can drag")
+                onClicked: root.set("editPoints", true)
+            }
+
+            Row {
+                visible: root.isSpline
+                spacing: 6
+
+                FlatButton {
+                    width: root.share(2)
+                    icon: IconCode.PLUS
+                    text: qsTrc("notation", "Add points")
+                    orientation: Qt.Horizontal
+                    accentButton: root.analysisModel.pointMode === 1
+                    toolTipTitle: qsTrc("notation", "Tap on the line to put a point there, beyond an end to go on; drag it at once")
+                    onClicked: root.analysisModel.setPointMode(root.analysisModel.pointMode === 1 ? 0 : 1)
+                }
+                FlatButton {
+                    width: root.share(2)
+                    icon: IconCode.MINUS
+                    text: qsTrc("notation", "Remove points")
+                    orientation: Qt.Horizontal
+                    accentButton: root.analysisModel.pointMode === 2
+                    toolTipTitle: qsTrc("notation", "Tap a point to remove it")
+                    onClicked: root.analysisModel.setPointMode(root.analysisModel.pointMode === 2 ? 0 : 2)
+                }
+            }
+
+            Row {
+                visible: root.isSpline
+                spacing: 6
+
+                FlatButton {
+                    width: root.share(3)
+                    text: qsTrc("notation", "Smooth")
+                    accentButton: root.isSpline && !root.sel.sharp
+                    onClicked: root.set("sharp", false)
+                }
+                FlatButton {
+                    width: root.share(3)
+                    text: qsTrc("notation", "Corners")
+                    accentButton: root.isSpline && root.sel.sharp === true
+                    onClicked: root.set("sharp", true)
+                }
+                FlatButton {
+                    width: root.share(3)
+                    text: root.isSpline && root.sel.splineClosed ? qsTrc("notation", "Open") : qsTrc("notation", "Close")
+                    onClicked: root.set("splineClosed", !(root.isSpline && root.sel.splineClosed))
+                }
+            }
+
+            StyledTextLabel {
+                width: root.contentWidth
+                visible: root.isSpline
+                text: root.analysisModel.pointMode === 1 ? qsTrc("notation", "Tap where the new point goes. Esc or the button again: done.")
+                      : root.analysisModel.pointMode === 2 ? qsTrc("notation", "Tap the points to remove. Esc or the button again: done.")
+                      : qsTrc("notation", "Drag a point to move it. Double tap on the line: a new point; on a point: remove it.")
+                wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignLeft
+                opacity: 0.75
+            }
+
+            // ---- Text
+            StyledTextLabel {
+                width: root.contentWidth
+                horizontalAlignment: Text.AlignLeft
+                font: ui.theme.bodyBoldFont
+                visible: root.isText
+                text: qsTrc("notation", "Text")
+            }
+
             TextInputArea {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 64
-                visible: root.hasSel && root.sel.isPlainText
+                width: root.contentWidth
+                height: 64
+                visible: root.hasSel && root.sel.isPlainText === true
                 currentText: root.hasSel ? root.sel.text : ""
                 hint: qsTrc("notation", "Text")
 
@@ -81,31 +176,30 @@ Rectangle {
                 }
             }
 
-            RowLayout {
-                visible: root.hasSel && root.sel.isText
+            Flow {
+                width: root.contentWidth
+                visible: root.isText
                 spacing: 4
 
                 FlatToggleButton {
                     icon: IconCode.TEXT_BOLD
                     toolTipTitle: qsTrc("notation", "Bold")
-                    checked: root.hasSel && root.sel.bold
+                    checked: root.isText && root.sel.bold
                     onToggled: root.set("bold", !checked)
                 }
                 FlatToggleButton {
                     icon: IconCode.TEXT_ITALIC
                     toolTipTitle: qsTrc("notation", "Italic")
-                    checked: root.hasSel && root.sel.italic
+                    checked: root.isText && root.sel.italic
                     onToggled: root.set("italic", !checked)
                 }
                 FlatToggleButton {
                     icon: IconCode.TEXT_UNDERLINE
                     toolTipTitle: qsTrc("notation", "Underline")
-                    checked: root.hasSel && root.sel.underline
+                    checked: root.isText && root.sel.underline
                     onToggled: root.set("underline", !checked)
                 }
-
-                Item { Layout.preferredWidth: 8 }
-
+                Item { width: 8; height: 1 }
                 Repeater {
                     model: [
                         { value: "left", icon: IconCode.TEXT_ALIGN_LEFT, title: qsTrc("notation", "Align left") },
@@ -116,19 +210,19 @@ Rectangle {
                         required property var modelData
                         icon: modelData.icon
                         toolTipTitle: modelData.title
-                        checked: root.hasSel && root.sel.align === modelData.value
+                        checked: root.isText && root.sel.align === modelData.value
                         onToggled: root.set("align", modelData.value)
                     }
                 }
             }
 
-            RowLayout {
-                visible: root.hasSel && root.sel.isText
-                spacing: 8
+            Row {
+                visible: root.isText
+                spacing: 6
 
                 IncrementalPropertyControl {
-                    Layout.preferredWidth: 96
-                    currentValue: root.hasSel ? root.sel.textSize : 2
+                    width: 110
+                    currentValue: root.isText ? root.sel.textSize : 2
                     step: 0.25
                     decimals: 2
                     minValue: 0.5
@@ -138,28 +232,30 @@ Rectangle {
                 }
 
                 StyledDropdown {
-                    Layout.fillWidth: true
+                    width: root.contentWidth - 116
                     model: root.analysisModel.fontFamilies.map(function(f) {
                         return { text: f === "" ? qsTrc("notation", "Default font") : f, value: f }
                     })
-                    currentIndex: root.hasSel ? Math.max(0, indexOfValue(root.sel.font)) : 0
+                    currentIndex: root.isText ? Math.max(0, indexOfValue(root.sel.font)) : 0
                     onActivated: function(index, value) { root.set("font", value) }
                 }
             }
 
-            // Line colour
+            // ---- Colours
             StyledTextLabel {
-                text: root.hasSel && root.sel.isText ? qsTrc("notation", "Colour") : qsTrc("notation", "Line colour")
+                width: root.contentWidth
                 horizontalAlignment: Text.AlignLeft
+                font: ui.theme.bodyBoldFont
+                text: root.isText ? qsTrc("notation", "Colour") : qsTrc("notation", "Line colour")
             }
             Flow {
-                Layout.fillWidth: true
-                spacing: 4
+                width: root.contentWidth
+                spacing: 6
                 Repeater {
                     model: root.analysisModel.colors
                     Rectangle {
                         required property var modelData
-                        width: 24; height: 24; radius: 12
+                        width: 28; height: 28; radius: 14
                         color: modelData
                         border.width: root.hasSel && Qt.colorEqual(root.sel.color, modelData) ? 3 : 1
                         border.color: root.hasSel && Qt.colorEqual(root.sel.color, modelData) ? ui.theme.accentColor : ui.theme.strokeColor
@@ -171,19 +267,20 @@ Rectangle {
                 }
             }
 
-            // Fill (closed shapes)
             StyledTextLabel {
+                width: root.contentWidth
+                horizontalAlignment: Text.AlignLeft
+                font: ui.theme.bodyBoldFont
                 visible: root.hasSel && root.sel.closed
                 text: qsTrc("notation", "Fill")
-                horizontalAlignment: Text.AlignLeft
             }
             Flow {
-                Layout.fillWidth: true
+                width: root.contentWidth
                 visible: root.hasSel && root.sel.closed
-                spacing: 4
+                spacing: 6
 
                 FlatButton {
-                    height: 24
+                    height: 28
                     text: qsTrc("notation", "None")
                     accentButton: root.hasSel && root.sel.fill === ""
                     onClicked: root.set("fill", "")
@@ -192,7 +289,7 @@ Rectangle {
                     model: root.analysisModel.colors
                     Rectangle {
                         required property var modelData
-                        width: 24; height: 24; radius: 4
+                        width: 28; height: 28; radius: 4
                         color: modelData
                         border.width: root.hasSel && root.sel.fill !== "" && Qt.colorEqual(root.sel.fill, modelData) ? 3 : 1
                         border.color: root.hasSel && root.sel.fill !== "" && Qt.colorEqual(root.sel.fill, modelData)
@@ -205,43 +302,44 @@ Rectangle {
                 }
             }
 
-            // Transparency
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-                StyledTextLabel {
-                    text: qsTrc("notation", "Opacity")
-                }
-                StyledSlider {
-                    Layout.fillWidth: true
-                    from: 10
-                    to: 100
-                    stepSize: 5
-                    value: root.hasSel ? Math.round(root.sel.opacity * 100) : 100
-                    onMoved: root.set("opacity", value / 100)
-                }
-                StyledTextLabel {
-                    text: (root.hasSel ? Math.round(root.sel.opacity * 100) : 100) + "%"
-                }
+            // ---- Transparency
+            StyledTextLabel {
+                width: root.contentWidth
+                horizontalAlignment: Text.AlignLeft
+                font: ui.theme.bodyBoldFont
+                text: qsTrc("notation", "Opacity") + ": " + (root.hasSel ? Math.round(root.sel.opacity * 100) : 100) + "%"
+            }
+            StyledSlider {
+                width: root.contentWidth
+                from: 10
+                to: 100
+                stepSize: 5
+                value: root.hasSel ? Math.round(root.sel.opacity * 100) : 100
+                onMoved: root.set("opacity", value / 100)
             }
 
-            // Line
-            RowLayout {
-                Layout.fillWidth: true
-                visible: root.hasSel && !root.sel.isText
-                spacing: 8
-
-                IncrementalPropertyControl {
-                    Layout.preferredWidth: 96
-                    currentValue: root.hasSel ? root.sel.width : 0.25
-                    step: 0.05
-                    decimals: 2
-                    minValue: 0.05
-                    maxValue: 2
-                    measureUnitsSymbol: qsTrc("notation", "sp")
-                    onValueEdited: function(newValue) { root.set("width", newValue) }
-                }
-
+            // ---- Line
+            StyledTextLabel {
+                width: root.contentWidth
+                horizontalAlignment: Text.AlignLeft
+                font: ui.theme.bodyBoldFont
+                visible: !root.isText
+                text: qsTrc("notation", "Line")
+            }
+            IncrementalPropertyControl {
+                width: 130
+                visible: !root.isText
+                currentValue: root.hasSel ? root.sel.width : 0.25
+                step: 0.05
+                decimals: 2
+                minValue: 0.05
+                maxValue: 2
+                measureUnitsSymbol: qsTrc("notation", "sp")
+                onValueEdited: function(newValue) { root.set("width", newValue) }
+            }
+            Row {
+                visible: !root.isText
+                spacing: 6
                 Repeater {
                     model: [
                         { value: "solid", title: qsTrc("notation", "Solid") },
@@ -250,6 +348,7 @@ Rectangle {
                     ]
                     FlatButton {
                         required property var modelData
+                        width: root.share(3)
                         text: modelData.title
                         accentButton: root.hasSel && root.sel.dash === modelData.value
                         onClicked: root.set("dash", modelData.value)
@@ -257,85 +356,34 @@ Rectangle {
                 }
             }
 
-            // Edit points: the shape becomes points to drag (deform it); double tap adds or removes a point
-            FlatButton {
-                Layout.fillWidth: true
-                visible: root.hasSel && root.sel.canEditPoints === true
-                text: qsTrc("notation", "Edit points (deform)")
-                toolTipTitle: qsTrc("notation", "Every corner becomes a point you can drag")
-                onClicked: root.set("editPoints", true)
+            // ---- Rotation and order
+            StyledTextLabel {
+                width: root.contentWidth
+                horizontalAlignment: Text.AlignLeft
+                font: ui.theme.bodyBoldFont
+                text: qsTrc("notation", "Rotation")
+            }
+            IncrementalPropertyControl {
+                width: 130
+                currentValue: root.hasSel ? root.sel.rotation : 0
+                step: 15
+                decimals: 0
+                minValue: -360
+                maxValue: 360
+                wrap: false
+                measureUnitsSymbol: "°"
+                onValueEdited: function(newValue) { root.set("rotation", newValue) }
             }
 
-            ColumnLayout {
-                Layout.fillWidth: true
+            Row {
                 spacing: 6
-                visible: root.hasSel && root.sel.isSpline === true
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    FlatButton {
-                        Layout.fillWidth: true
-                        text: qsTrc("notation", "Smooth")
-                        accentButton: root.hasSel && !root.sel.sharp
-                        onClicked: root.set("sharp", false)
-                    }
-                    FlatButton {
-                        Layout.fillWidth: true
-                        text: qsTrc("notation", "Corners")
-                        accentButton: root.hasSel && root.sel.sharp === true
-                        onClicked: root.set("sharp", true)
-                    }
-                    FlatButton {
-                        Layout.fillWidth: true
-                        text: root.hasSel && root.sel.splineClosed ? qsTrc("notation", "Open") : qsTrc("notation", "Close")
-                        onClicked: root.set("splineClosed", !(root.hasSel && root.sel.splineClosed))
-                    }
-                }
-
-                StyledTextLabel {
-                    Layout.fillWidth: true
-                    text: qsTrc("notation", "Drag a point to move it. Double tap on the line: a new point; on a point: remove it.")
-                    wrapMode: Text.WordWrap
-                    horizontalAlignment: Text.AlignLeft
-                    opacity: 0.75
-                }
-            }
-
-            // Rotation and order
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-
-                StyledTextLabel {
-                    text: qsTrc("notation", "Rotation")
-                }
-                IncrementalPropertyControl {
-                    Layout.preferredWidth: 96
-                    currentValue: root.hasSel ? root.sel.rotation : 0
-                    step: 15
-                    decimals: 0
-                    minValue: -360
-                    maxValue: 360
-                    wrap: false
-                    measureUnitsSymbol: "°"
-                    onValueEdited: function(newValue) { root.set("rotation", newValue) }
-                }
-                Item { Layout.fillWidth: true }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-
                 FlatButton {
-                    Layout.fillWidth: true
+                    width: root.share(2)
                     text: qsTrc("notation", "Bring to front")
                     onClicked: root.analysisModel.arrangeSelection(true)
                 }
                 FlatButton {
-                    Layout.fillWidth: true
+                    width: root.share(2)
                     text: qsTrc("notation", "Send to back")
                     onClicked: root.analysisModel.arrangeSelection(false)
                 }

@@ -160,6 +160,31 @@ Item {
                 onClicked: toolbarModel.finishCurve(true)
             }
 
+            // The selected curve: add or remove points
+            FlatButton {
+                visible: toolbarModel.hasSelection && toolbarModel.selection.isSpline === true
+                icon: IconCode.PLUS
+                toolTipTitle: qsTrc("notation", "Add points: tap on the line, or beyond an end")
+                accentButton: toolbarModel.pointMode === 1
+
+                navigation.panel: navPanel
+                navigation.column: 8
+
+                onClicked: toolbarModel.setPointMode(toolbarModel.pointMode === 1 ? 0 : 1)
+            }
+
+            FlatButton {
+                visible: toolbarModel.hasSelection && toolbarModel.selection.isSpline === true
+                icon: IconCode.MINUS
+                toolTipTitle: qsTrc("notation", "Remove points: tap a point")
+                accentButton: toolbarModel.pointMode === 2
+
+                navigation.panel: navPanel
+                navigation.column: 8
+
+                onClicked: toolbarModel.setPointMode(toolbarModel.pointMode === 2 ? 0 : 2)
+            }
+
             // More shapes: the current one is shown when chosen
             MenuButton {
                 id: shapesButton
@@ -422,7 +447,8 @@ Item {
         anchors.topMargin: 6
         anchors.right: parent.right
         anchors.rightMargin: 12
-        width: Math.min(300, root.width - 24)
+        width: Math.min(320, root.width - 24)
+        maxHeight: Math.max(160, root.height - y - 12)
 
         analysisModel: toolbarModel
         visible: toolbarModel.isActive && toolbarModel.hasSelection

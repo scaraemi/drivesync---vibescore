@@ -121,6 +121,9 @@ public:
     virtual void setGridSize(double spatiums) = 0;
     //! The grid follows the music: staff lines and spaces, note heads, barlines (finer steps in between)
     virtual bool gridMusic() const = 0;
+    //! On the selected curve: 0 = drag points, 1 = a tap adds a point there, 2 = a tap on a point removes it
+    virtual int pointMode() const = 0;
+    virtual void setPointMode(int mode) = 0;
     virtual void setGridMusic(bool music) = 0;
 
     //! The style of the selected object, for the properties panel. Keys: shape, closed, isText, color, fill ("" =

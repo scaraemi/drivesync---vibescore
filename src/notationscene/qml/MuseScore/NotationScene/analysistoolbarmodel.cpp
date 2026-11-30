@@ -287,6 +287,18 @@ QStringList AnalysisToolbarModel::fontFamilies() const
              QStringLiteral("Campania"), QStringLiteral("Leland Text"), QStringLiteral("MuseJazz Text") };
 }
 
+int AnalysisToolbarModel::pointMode() const
+{
+    return analysisService() ? analysisService()->pointMode() : 0;
+}
+
+void AnalysisToolbarModel::setPointMode(int mode)
+{
+    if (analysisService()) {
+        analysisService()->setPointMode(mode);
+    }
+}
+
 bool AnalysisToolbarModel::gridMusic() const
 {
     return analysisService() && analysisService()->gridMusic();

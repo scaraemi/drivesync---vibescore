@@ -54,6 +54,7 @@ class AnalysisToolbarModel : public QObject, public muse::Contextable, public mu
     Q_PROPERTY(bool snapToGrid READ snapToGrid NOTIFY stateChanged)
     Q_PROPERTY(double gridSize READ gridSize NOTIFY stateChanged)
     Q_PROPERTY(bool gridMusic READ gridMusic NOTIFY stateChanged)
+    Q_PROPERTY(int pointMode READ pointMode NOTIFY stateChanged)
     //! The selected object's style (see IAnalysisService::selectionProperties); empty without a selection
     Q_PROPERTY(QVariantMap selection READ selection NOTIFY stateChanged)
     Q_PROPERTY(QStringList fontFamilies READ fontFamilies CONSTANT)
@@ -96,6 +97,8 @@ public:
     bool snapToGrid() const;
     double gridSize() const;
     bool gridMusic() const;
+    int pointMode() const;
+    Q_INVOKABLE void setPointMode(int mode);
     Q_INVOKABLE void setGridMusic(bool music);
     QVariantMap selection() const;
     QStringList fontFamilies() const;

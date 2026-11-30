@@ -90,6 +90,8 @@ public:
     double gridSize() const override;
     void setGridSize(double spatiums) override;
     bool gridMusic() const override;
+    int pointMode() const override;
+    void setPointMode(int mode) override;
     void setGridMusic(bool music) override;
 
     QVariantMap selectionProperties() const override;
@@ -180,6 +182,7 @@ private:
     QPointF pageSnapped(const QPointF& canvasPos) const;
     bool convertToPoints(AnalysisObject& obj) const;
     bool editPointsGesture(const QPointF& pos);
+    bool pointModeTap(const QPointF& pos);
     void paintCurvePoints(muse::draw::Painter* painter, const AnalysisObject& obj) const;
 
     // The selected object
@@ -229,6 +232,7 @@ private:
     bool m_snapToGrid = false;
     double m_gridSize = 1.0;                 // staff spaces
     bool m_gridMusic = true;                 // the grid follows staves and notes
+    int m_pointMode = 0;                     // the selected curve: 1 add points, 2 remove points
     qint64 m_lastTapTime = 0;                // a second tap soon after, at the same place: a double tap
     QPointF m_lastTapPos;
     muse::PointF m_textPos;

@@ -347,6 +347,7 @@ IAnalysisService::Tool AnalysisService::tool() const
 
 void AnalysisService::setTool(Tool tool)
 {
+    m_pointMode = 0;
     if (m_curving) {
         finishCurve(false);
     }
@@ -1080,6 +1081,11 @@ bool AnalysisService::pointerPress(const PointF& pos)
 
     switch (m_tool) {
     case Tool::Select: {
+        // The add / remove points mode of the selected curve
+        if (m_pointMode != 0 && pointModeTap(toQ(pos))) {
+            return true;
+        }
+
         // Double tap on a curve: a point more on the line, or a point less
         if (editPointsGesture(toQ(pos))) {
             return true;
@@ -1114,7 +1120,11 @@ bool AnalysisService::pointerPress(const PointF& pos)
             }
         }
 
+        const QString before = m_selectedId;
         m_selectedId = hitTest(pos);
+        if (m_selectedId != before) {
+            m_pointMode = 0;
+        }
         if (m_selectedId.isEmpty()) {
             m_pasteAt = toQ(pos); // where Paste puts the copy
         }
@@ -1392,6 +1402,10 @@ bool AnalysisService::keyPress(int key, Qt::KeyboardModifiers modifiers)
     }
     if (m_curving && (key == Qt::Key_Return || key == Qt::Key_Enter || key == Qt::Key_Escape)) {
         finishCurve(false);
+        return true;
+    }
+    if (m_pointMode != 0 && key == Qt::Key_Escape) {
+        setPointMode(0);
         return true;
     }
     if (m_curving && key == Qt::Key_Backspace) {
@@ -1741,6 +1755,101 @@ bool AnalysisService::convertToPoints(AnalysisObject& obj) const
     obj.shape = S::Spline;
     obj.closed = closed;
     obj.sharp = sharp;
+    return true;
+}
+
+int AnalysisService::pointMode() const
+{
+    return m_pointMode;
+}
+
+void AnalysisService::setPointMode(int mode)
+{
+    const AnalysisObject* sel = selectedObject();
+    m_pointMode = (sel && sel->shape == AnalysisObject::Shape::Spline) ? std::clamp(mode, 0, 2) : 0;
+    if (m_pointMode != 0) {
+        m_tool = Tool::Select;
+    }
+    m_stateChanged.notify();
+    m_repaintRequested.notify();
+}
+
+//! Add mode: a tap puts a point there (between the nearest two, or before the first / after the last of an open
+//! curve) and it can be dragged at once. Remove mode: a tap on a point removes it.
+bool AnalysisService::pointModeTap(const QPointF& pos)
+{
+    const AnalysisObject* sel = selectedObject();
+    if (!sel || sel->shape != AnalysisObject::Shape::Spline) {
+        m_pointMode = 0;
+        m_stateChanged.notify();
+        return false;
+    }
+    const std::vector<QPointF> pts = canvasPoints(*sel);
+    const std::optional<QPointF> origin = originOf(*sel);
+    if (pts.empty() || !origin) {
+        return false;
+    }
+    const double sp = spatium();
+    const QPointF centre = canvasBounds(*sel).center();
+    const QPointF p = rotatedAround(pos, centre, -sel->rotation);
+    const double radius = std::max(HANDLE_SP * 1.6, 1.0) * sp;
+    const QString id = sel->id;
+
+    if (m_pointMode == 2) {
+        for (size_t k = 0; k < pts.size(); ++k) {
+            if (QLineF(pts[k], p).length() <= radius) {
+                if (pts.size() <= (sel->closed ? 3u : 2u)) {
+                    return true; // fewer points is not a curve
+                }
+                pushUndo();
+                if (AnalysisObject* o = selectedObject(); o && o->id == id) {
+                    o->points.erase(o->points.begin() + long(k));
+                }
+                changed();
+                return true;
+            }
+        }
+        return hitTest(PointF::fromQPointF(pos)) == id; // on the curve but not on a point: nothing
+    }
+
+    // Add
+    size_t insertAt = pts.size();
+    if (pts.size() >= 2) {
+        const size_t segments = sel->closed ? pts.size() : pts.size() - 1;
+        double best = std::numeric_limits<double>::max();
+        for (size_t k = 0; k < segments; ++k) {
+            const double d = distanceToSegment(p, pts[k], pts[(k + 1) % pts.size()]);
+            if (d < best) {
+                best = d;
+                insertAt = k + 1;
+            }
+        }
+        if (!sel->closed) {
+            // Beyond an end: the curve goes on from that end
+            const double toFirst = QLineF(p, pts.front()).length();
+            const double toLast = QLineF(p, pts.back()).length();
+            if (insertAt == 1 && toFirst <= best + 1e-6 && toFirst < toLast) {
+                insertAt = 0;
+            } else if (insertAt == pts.size() - 1 && toLast <= best + 1e-6) {
+                insertAt = pts.size();
+            }
+        }
+    }
+    const QPointF placed = sel->rotation == 0.0 ? snapped(p) : p;
+    pushUndo();
+    AnalysisObject* o = selectedObject();
+    if (!o || o->id != id) {
+        return true;
+    }
+    o->points.insert(o->points.begin() + long(insertAt), (placed - *origin) / sp);
+    changed();
+
+    // Drag it at once
+    m_handle = Handle::Point;
+    m_editPoint = int(insertAt);
+    m_gestureOriginal = *o;
+    m_gestureBounds = canvasBounds(*o);
+    m_gesturePress = pos;
     return true;
 }
 
