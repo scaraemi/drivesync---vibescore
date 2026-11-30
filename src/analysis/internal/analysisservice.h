@@ -41,6 +41,7 @@
 namespace mu::engraving {
 class Score;
 class Measure;
+class System;
 }
 
 namespace mu::analysis {
@@ -88,6 +89,8 @@ public:
     void setSnapToGrid(bool snap) override;
     double gridSize() const override;
     void setGridSize(double spatiums) override;
+    bool gridMusic() const override;
+    void setGridMusic(bool music) override;
 
     QVariantMap selectionProperties() const override;
     void setSelectionProperty(const QString& key, const QVariant& value) override;
@@ -161,6 +164,22 @@ private:
     void paintObject(muse::draw::Painter* painter, const AnalysisObject& obj, bool selected) const;
     void paintSelection(muse::draw::Painter* painter, const AnalysisObject& obj) const;
     void paintGrid(muse::draw::Painter* painter) const;
+
+    //! The music around a point: the x of note heads (left, centre, right) and barlines, the staves' lines
+    struct MusicGrid {
+        bool valid = false;
+        QRectF area;                         // the system
+        std::vector<double> xs;              // note heads and barlines
+        struct Staff { double top = 0; double half = 0; int lines = 5; };
+        std::vector<Staff> staves;
+    };
+    MusicGrid musicGridNear(const QPointF& canvasPos) const;
+    MusicGrid musicGridOf(const mu::engraving::System* system) const;
+    double snapX(double x, const QPointF& near) const;
+    double snapY(double y, const QPointF& near) const;
+    QPointF pageSnapped(const QPointF& canvasPos) const;
+    bool convertToPoints(AnalysisObject& obj) const;
+    bool editPointsGesture(const QPointF& pos);
     void paintCurvePoints(muse::draw::Painter* painter, const AnalysisObject& obj) const;
 
     // The selected object
@@ -209,6 +228,9 @@ private:
     bool m_gridVisible = false;
     bool m_snapToGrid = false;
     double m_gridSize = 1.0;                 // staff spaces
+    bool m_gridMusic = true;                 // the grid follows staves and notes
+    qint64 m_lastTapTime = 0;                // a second tap soon after, at the same place: a double tap
+    QPointF m_lastTapPos;
     muse::PointF m_textPos;
 
     QFileSystemWatcher m_watcher;

@@ -129,6 +129,7 @@ bool AnalysisLayerFile::load(const QString& path, AnalysisLayerFile& layer, QStr
         obj.dash = dash == "dashed" ? AnalysisObject::Dash::Dashed : dash == "dotted" ? AnalysisObject::Dash::Dotted
                    : AnalysisObject::Dash::Solid;
         obj.closed = o.value("closed").toBool();
+        obj.sharp = o.value("sharp").toBool();
         obj.bold = o.value("bold").toBool();
         obj.italic = o.value("italic").toBool();
         obj.underline = o.value("underline").toBool();
@@ -182,6 +183,9 @@ bool AnalysisLayerFile::save(const QString& path, QString* error) const
         }
         if (obj.dash != AnalysisObject::Dash::Solid) {
             o.insert("dash", obj.dash == AnalysisObject::Dash::Dashed ? "dashed" : "dotted");
+        }
+        if (obj.sharp) {
+            o.insert("sharp", true);
         }
         if (obj.closed) {
             o.insert("closed", true);

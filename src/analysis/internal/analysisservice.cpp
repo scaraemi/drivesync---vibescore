@@ -53,6 +53,10 @@
 #include "engraving/dom/measure.h"
 #include "engraving/dom/system.h"
 #include "engraving/dom/page.h"
+#include "engraving/dom/segment.h"
+#include "engraving/dom/chord.h"
+#include "engraving/dom/note.h"
+#include "engraving/dom/staff.h"
 #include "engraving/dom/mscore.h"
 #include "engraving/types/fraction.h"
 
@@ -161,7 +165,7 @@ static std::vector<QPointF> calloutIn(const QRectF& r)
 }
 
 //! A smooth curve through all the points (Catmull-Rom, as cubic Bezier segments); closed: back to the first
-static draw::PainterPath splinePath(const std::vector<QPointF>& pts, bool closed)
+static draw::PainterPath splinePath(const std::vector<QPointF>& pts, bool closed, bool sharp = false)
 {
     draw::PainterPath path;
     const int n = int(pts.size());
@@ -170,6 +174,15 @@ static draw::PainterPath splinePath(const std::vector<QPointF>& pts, bool closed
     }
     path.moveTo(PointF::fromQPointF(pts.front()));
     if (n == 1) {
+        return path;
+    }
+    if (sharp) {
+        for (int k = 1; k < n; ++k) {
+            path.lineTo(PointF::fromQPointF(pts[size_t(k)]));
+        }
+        if (closed) {
+            path.closeSubpath();
+        }
         return path;
     }
     auto at = [&](int k) -> QPointF {
@@ -192,6 +205,33 @@ static draw::PainterPath splinePath(const std::vector<QPointF>& pts, bool closed
         path.closeSubpath();
     }
     return path;
+}
+
+static double distanceToSegment(const QPointF& p, const QPointF& a, const QPointF& b, QPointF* foot = nullptr)
+{
+    const QPointF d = b - a;
+    const double len2 = d.x() * d.x() + d.y() * d.y();
+    double t = len2 > 0 ? ((p.x() - a.x()) * d.x() + (p.y() - a.y()) * d.y()) / len2 : 0.0;
+    t = std::clamp(t, 0.0, 1.0);
+    const QPointF f = a + d * t;
+    if (foot) {
+        *foot = f;
+    }
+    return QLineF(p, f).length();
+}
+
+static double nearestOf(const std::vector<double>& sorted, double v)
+{
+    auto it = std::lower_bound(sorted.begin(), sorted.end(), v);
+    if (it == sorted.end()) {
+        return sorted.back();
+    }
+    if (it == sorted.begin()) {
+        return *it;
+    }
+    const double hi = *it;
+    const double lo = *(it - 1);
+    return (v - lo) <= (hi - v) ? lo : hi;
 }
 
 
@@ -217,7 +257,8 @@ void AnalysisService::init()
         QSettings settings;
         m_gridVisible = settings.value(QStringLiteral("analysis/gridVisible"), false).toBool();
         m_snapToGrid = settings.value(QStringLiteral("analysis/snapToGrid"), false).toBool();
-        m_gridSize = std::clamp(settings.value(QStringLiteral("analysis/gridSize"), 1.0).toDouble(), 0.25, 8.0);
+        m_gridSize = std::clamp(settings.value(QStringLiteral("analysis/gridSize"), 1.0).toDouble(), 0.1, 8.0);
+        m_gridMusic = settings.value(QStringLiteral("analysis/gridMusic"), true).toBool();
     }
 
     globalContext()->currentProjectChanged().onNotify(this, [this]() {
@@ -1039,6 +1080,11 @@ bool AnalysisService::pointerPress(const PointF& pos)
 
     switch (m_tool) {
     case Tool::Select: {
+        // Double tap on a curve: a point more on the line, or a point less
+        if (editPointsGesture(toQ(pos))) {
+            return true;
+        }
+
         // A point of the selected curve: move it alone (as "Edit points")
         if (const AnalysisObject* sel = selectedObject(); sel && sel->shape == AnalysisObject::Shape::Spline) {
             const std::vector<QPointF> pts = canvasPoints(*sel);
@@ -1204,8 +1250,28 @@ bool AnalysisService::pointerMove(const PointF& pos)
         Layer* mine = myLayer();
         QPointF canvasDelta = toQ(pos) - m_moveStart;
         if (m_snapToGrid) {
-            const QPointF topLeft = m_moveOriginalBounds.topLeft() + canvasDelta;
-            canvasDelta += snapped(topLeft) - topLeft;
+            // The edge or the centre nearest to a grid line, in each direction (as a presentation program)
+            const QRectF b = m_moveOriginalBounds.translated(canvasDelta);
+            const QPointF near = b.center();
+            double bestX = std::numeric_limits<double>::max();
+            double bestY = std::numeric_limits<double>::max();
+            double dx = 0;
+            double dy = 0;
+            for (double x : { b.left(), b.center().x(), b.right() }) {
+                const double d = snapX(x, near) - x;
+                if (std::abs(d) < bestX) {
+                    bestX = std::abs(d);
+                    dx = d;
+                }
+            }
+            for (double y : { b.top(), b.center().y(), b.bottom() }) {
+                const double d = snapY(y, near) - y;
+                if (std::abs(d) < bestY) {
+                    bestY = std::abs(d);
+                    dy = d;
+                }
+            }
+            canvasDelta += QPointF(dx, dy);
         }
         const QPointF delta = canvasDelta / sp;
         for (AnalysisObject& o : mine->file.objects) {
@@ -1503,7 +1569,7 @@ void AnalysisService::paintObject(draw::Painter* painter, const AnalysisObject& 
         if (!obj.closed) {
             painter->setBrush(draw::BrushStyle::NoBrush);
         }
-        painter->drawPath(splinePath(qpoints, obj.closed));
+        painter->drawPath(splinePath(qpoints, obj.closed, obj.sharp));
         break;
     }
     case AnalysisObject::Shape::Cross: {
@@ -1599,6 +1665,150 @@ void AnalysisService::finishCurve(bool close)
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The selected object: handles, style
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Edit points (as a presentation program): a shape becomes a line through points that can each be dragged, added
+// (double tap on the line) and removed (double tap on the point)
+
+bool AnalysisService::convertToPoints(AnalysisObject& obj) const
+{
+    using S = AnalysisObject::Shape;
+    const std::vector<QPointF> cp = canvasPoints(obj);
+    const std::optional<QPointF> origin = originOf(obj);
+    if (cp.size() < 2 || !origin) {
+        return false;
+    }
+    const QRectF box = QRectF(cp.front(), cp.back()).normalized();
+    std::vector<QPointF> outline;
+    bool closed = true;
+    bool sharp = true;
+    switch (obj.shape) {
+    case S::Rectangle:
+        outline = { box.topLeft(), box.topRight(), box.bottomRight(), box.bottomLeft() };
+        break;
+    case S::Triangle:
+        outline = { QPointF(box.center().x(), box.top()), box.bottomRight(), box.bottomLeft() };
+        break;
+    case S::Diamond:
+        outline = { QPointF(box.center().x(), box.top()), QPointF(box.right(), box.center().y()),
+                    QPointF(box.center().x(), box.bottom()), QPointF(box.left(), box.center().y()) };
+        break;
+    case S::Pentagon: outline = polygonIn(box, 5, false);
+        break;
+    case S::Hexagon: outline = polygonIn(box, 6, false);
+        break;
+    case S::Star: outline = polygonIn(box, 5, true);
+        break;
+    case S::Callout: outline = calloutIn(box);
+        break;
+    case S::Circle: {
+        // 12 points on the ellipse, smooth
+        sharp = false;
+        for (int k = 0; k < 12; ++k) {
+            const double a = k * M_PI / 6.0;
+            outline.push_back(QPointF(box.center().x() + box.width() / 2 * std::cos(a),
+                                      box.center().y() + box.height() / 2 * std::sin(a)));
+        }
+        break;
+    }
+    case S::Line:
+        closed = false;
+        outline = { cp.front(), cp.back() };
+        break;
+    case S::Curve: {
+        closed = false;
+        sharp = false;
+        QPointF c1, c2;
+        curveControls(cp.front(), cp.back(), c1, c2);
+        outline = { cp.front(), (cp.front() + c1 * 3 + c2 * 3 + cp.back()) / 8, cp.back() };
+        break;
+    }
+    default:
+        return false;
+    }
+    if (outline.size() < 2) {
+        return false;
+    }
+
+    // The rotation goes into the points: they are where they are seen
+    const QPointF centre = canvasBounds(obj).center();
+    const double sp = spatium();
+    obj.points.clear();
+    for (const QPointF& p : outline) {
+        obj.points.push_back((rotatedAround(p, centre, obj.rotation) - *origin) / sp);
+    }
+    obj.rotation = 0.0;
+    obj.shape = S::Spline;
+    obj.closed = closed;
+    obj.sharp = sharp;
+    return true;
+}
+
+bool AnalysisService::editPointsGesture(const QPointF& pos)
+{
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const double sp = spatium();
+    const bool isDouble = now - m_lastTapTime < 450 && QLineF(pos, m_lastTapPos).length() < 1.2 * sp;
+    m_lastTapTime = now;
+    m_lastTapPos = pos;
+
+    const AnalysisObject* sel = selectedObject();
+    if (!isDouble || !sel || sel->shape != AnalysisObject::Shape::Spline) {
+        return false;
+    }
+    m_lastTapTime = 0;
+
+    const std::vector<QPointF> pts = canvasPoints(*sel);
+    const std::optional<QPointF> origin = originOf(*sel);
+    if (pts.size() < 2 || !origin) {
+        return false;
+    }
+    const QPointF centre = canvasBounds(*sel).center();
+    const QPointF p = rotatedAround(pos, centre, -sel->rotation); // in the curve's own frame
+    const double radius = std::max(HANDLE_SP * 1.6, 1.0) * sp;
+
+    // On a point: it goes (a curve keeps 2 points, a closed one 3)
+    for (size_t k = 0; k < pts.size(); ++k) {
+        if (QLineF(pts[k], p).length() <= radius) {
+            if (pts.size() <= (sel->closed ? 3u : 2u)) {
+                return true;
+            }
+            const QString id = sel->id;
+            pushUndo();
+            if (AnalysisObject* o = selectedObject(); o && o->id == id) {
+                o->points.erase(o->points.begin() + long(k));
+            }
+            changed();
+            return true;
+        }
+    }
+
+    // On the line: a new point there
+    const size_t segments = sel->closed ? pts.size() : pts.size() - 1;
+    double best = std::numeric_limits<double>::max();
+    size_t insertAt = 0;
+    QPointF where;
+    for (size_t k = 0; k < segments; ++k) {
+        QPointF foot;
+        const double d = distanceToSegment(p, pts[k], pts[(k + 1) % pts.size()], &foot);
+        if (d < best) {
+            best = d;
+            insertAt = k + 1;
+            where = foot;
+        }
+    }
+    if (best > 2.0 * radius) {
+        return false;
+    }
+    const QPointF placed = sel->rotation == 0.0 ? snapped(p) : p;
+    Q_UNUSED(where)
+    pushUndo();
+    if (AnalysisObject* o = selectedObject()) {
+        o->points.insert(o->points.begin() + long(insertAt), (placed - *origin) / sp);
+    }
+    changed();
+    return true;
+}
 
 AnalysisObject* AnalysisService::selectedObject()
 {
@@ -1745,12 +1955,108 @@ void AnalysisService::applyHandleDrag(const QPointF& pos)
     }
 }
 
-// The grid: from each page's top left corner
-QPointF AnalysisService::snapped(const QPointF& canvasPos) const
+// ---------------------------------------------------------------------------------------------------------------------
+// The grid. On the music (default): staff lines and spaces (finer steps for grids under half a space), note heads
+// (left edge, centre, right edge) and barlines attract; between notes, the grid's step from the system's left edge.
+// Off the music, or with the music grid off: a square grid from each page's top left corner.
+
+AnalysisService::MusicGrid AnalysisService::musicGridOf(const engraving::System* system) const
 {
-    if (!m_snapToGrid) {
-        return canvasPos;
+    MusicGrid g;
+    const engraving::Score* s = score();
+    if (!s || !system) {
+        return g;
     }
+    g.area = system->canvasBoundingRect().toQRectF();
+    const engraving::Measure* firstMeasure = system->firstMeasure();
+    const engraving::Fraction tick = firstMeasure ? firstMeasure->tick() : engraving::Fraction(0, 1);
+
+    for (engraving::staff_idx_t i = 0; i < s->nstaves(); ++i) {
+        const engraving::SysStaff* ss = system->staff(i);
+        const engraving::Staff* st = s->staff(i);
+        if (!ss || !ss->show() || !st) {
+            continue;
+        }
+        MusicGrid::Staff staff;
+        staff.top = system->canvasPos().y() + ss->y();
+        staff.half = st->lineDistance(tick) * st->spatium(tick) / 2.0;
+        staff.lines = std::max(1, st->lines(tick));
+        if (staff.half > 0) {
+            g.staves.push_back(staff);
+        }
+    }
+
+    for (const engraving::MeasureBase* mb : system->measures()) {
+        if (!mb->isMeasure()) {
+            continue;
+        }
+        const engraving::Measure* m = engraving::toMeasure(mb);
+        const double mx = m->canvasPos().x();
+        g.xs.push_back(mx);
+        g.xs.push_back(mx + m->width());
+        for (engraving::Segment* seg = m->first(engraving::SegmentType::ChordRest); seg;
+             seg = seg->next(engraving::SegmentType::ChordRest)) {
+            for (engraving::track_idx_t t = 0; t < s->ntracks(); ++t) {
+                const engraving::EngravingItem* e = seg->element(t);
+                if (!e || !e->visible()) {
+                    continue;
+                }
+                if (e->isChord()) {
+                    for (const engraving::Note* n : engraving::toChord(e)->notes()) {
+                        const double x0 = n->canvasPos().x();
+                        const double w = n->headWidth();
+                        g.xs.push_back(x0);
+                        g.xs.push_back(x0 + w / 2);
+                        g.xs.push_back(x0 + w);
+                    }
+                } else {
+                    const RectF r = e->canvasBoundingRect();
+                    g.xs.push_back(r.left());
+                    g.xs.push_back(r.center().x());
+                    g.xs.push_back(r.right());
+                }
+            }
+        }
+    }
+    std::sort(g.xs.begin(), g.xs.end());
+    g.xs.erase(std::unique(g.xs.begin(), g.xs.end(), [](double a, double b) { return std::abs(a - b) < 0.01; }), g.xs.end());
+    g.valid = !g.staves.empty();
+    return g;
+}
+
+AnalysisService::MusicGrid AnalysisService::musicGridNear(const QPointF& canvasPos) const
+{
+    const engraving::Score* s = score();
+    if (!s || !m_gridMusic) {
+        return MusicGrid();
+    }
+    const engraving::System* best = nullptr;
+    double bestDistance = std::numeric_limits<double>::max();
+    for (const engraving::Page* page : s->pages()) {
+        for (const engraving::System* system : page->systems()) {
+            if (system->staves().empty()) {
+                continue;
+            }
+            const QRectF r = system->canvasBoundingRect().toQRectF();
+            const double dx = std::max({ r.left() - canvasPos.x(), 0.0, canvasPos.x() - r.right() });
+            const double dy = std::max({ r.top() - canvasPos.y(), 0.0, canvasPos.y() - r.bottom() });
+            const double d = dx * dx + dy * dy;
+            if (d < bestDistance) {
+                bestDistance = d;
+                best = system;
+            }
+        }
+    }
+    // Far from any system (title, margins): the page grid
+    const double reach = 6.0 * spatium();
+    if (!best || bestDistance > reach * reach) {
+        return MusicGrid();
+    }
+    return musicGridOf(best);
+}
+
+QPointF AnalysisService::pageSnapped(const QPointF& canvasPos) const
+{
     const engraving::Score* s = score();
     if (!s || s->pages().empty()) {
         return canvasPos;
@@ -1774,26 +2080,135 @@ QPointF AnalysisService::snapped(const QPointF& canvasPos) const
                    o.y() + std::round((canvasPos.y() - o.y()) / step) * step);
 }
 
+double AnalysisService::snapX(double x, const QPointF& near) const
+{
+    const MusicGrid g = musicGridNear(near);
+    if (!g.valid) {
+        return pageSnapped(QPointF(x, near.y())).x();
+    }
+    const double sp = spatium();
+    if (!g.xs.empty()) {
+        const double n = nearestOf(g.xs, x);
+        if (std::abs(n - x) <= std::max(0.5, std::min(m_gridSize, 1.0)) * sp) {
+            return n; // a note head or a barline
+        }
+    }
+    const double step = m_gridSize * sp;
+    return g.area.left() + std::round((x - g.area.left()) / step) * step;
+}
+
+double AnalysisService::snapY(double y, const QPointF& near) const
+{
+    const MusicGrid g = musicGridNear(near);
+    if (!g.valid) {
+        return pageSnapped(QPointF(near.x(), y)).y();
+    }
+    // The nearest staff; its lines and spaces, and the same steps above and below (ledger lines)
+    const MusicGrid::Staff* staff = &g.staves.front();
+    double best = std::numeric_limits<double>::max();
+    for (const MusicGrid::Staff& st : g.staves) {
+        const double centre = st.top + st.half * (st.lines - 1);
+        if (std::abs(centre - y) < best) {
+            best = std::abs(centre - y);
+            staff = &st;
+        }
+    }
+    double step = staff->half;
+    if (m_gridSize < 0.5) {
+        step = staff->half * (m_gridSize / 0.5); // finer: quarter spaces, tenths...
+    }
+    return staff->top + std::round((y - staff->top) / step) * step;
+}
+
+QPointF AnalysisService::snapped(const QPointF& canvasPos) const
+{
+    if (!m_snapToGrid) {
+        return canvasPos;
+    }
+    return QPointF(snapX(canvasPos.x(), canvasPos), snapY(canvasPos.y(), canvasPos));
+}
+
 void AnalysisService::paintGrid(draw::Painter* painter) const
 {
     const engraving::Score* s = score();
-    const double step = m_gridSize * spatium();
+    const double sp = spatium();
+    const double step = m_gridSize * sp;
     if (!s || step <= 0) {
         return;
     }
+    // Lines closer than a few pixels on the screen: every other one, and so on (snapping keeps the fine step)
+    double scale = std::abs(painter->worldTransform().m11());
+    if (scale <= 0) {
+        scale = 1.0;
+    }
+    auto visibleStep = [scale](double st) {
+        while (st * scale < 5.0) {
+            st *= 2.0;
+        }
+        return st;
+    };
+
     painter->save();
-    painter->setPen(draw::Pen(Color(60, 130, 230, 55), std::max(0.5, 0.04 * spatium())));
     painter->setBrush(draw::BrushStyle::NoBrush);
+    const double lineWidth = std::max(0.5, 0.04 * sp);
+    const draw::Pen fine(Color(60, 130, 230, 45), lineWidth);
+    const draw::Pen music(Color(230, 120, 30, 95), lineWidth);
+
     for (const engraving::Page* page : s->pages()) {
-        const QRectF r(toQ(page->pos()), page->ldata()->bbox().size().toQSizeF());
-        std::vector<LineF> lines;
-        for (double x = r.left(); x <= r.right(); x += step) {
-            lines.emplace_back(PointF(x, r.top()), PointF(x, r.bottom()));
+        const QRectF pageRect(toQ(page->pos()), page->ldata()->bbox().size().toQSizeF());
+        if (!m_gridMusic) {
+            const double v = visibleStep(step);
+            std::vector<LineF> lines;
+            for (double x = pageRect.left(); x <= pageRect.right(); x += v) {
+                lines.emplace_back(PointF(x, pageRect.top()), PointF(x, pageRect.bottom()));
+            }
+            for (double y = pageRect.top(); y <= pageRect.bottom(); y += v) {
+                lines.emplace_back(PointF(pageRect.left(), y), PointF(pageRect.right(), y));
+            }
+            painter->setPen(fine);
+            painter->drawLines(lines);
+            continue;
         }
-        for (double y = r.top(); y <= r.bottom(); y += step) {
-            lines.emplace_back(PointF(r.left(), y), PointF(r.right(), y));
+
+        for (const engraving::System* system : page->systems()) {
+            const MusicGrid g = musicGridOf(system);
+            if (!g.valid) {
+                continue;
+            }
+            const QRectF area = g.area.adjusted(0, -4 * sp, 0, 4 * sp);
+            std::vector<LineF> fineLines;
+            std::vector<LineF> musicLines;
+
+            // Between the notes: the grid's step
+            const double vx = visibleStep(step);
+            for (double x = area.left(); x <= area.right(); x += vx) {
+                fineLines.emplace_back(PointF(x, area.top()), PointF(x, area.bottom()));
+            }
+            // Note heads and barlines
+            for (double x : g.xs) {
+                if (x >= area.left() - 0.01 && x <= area.right() + 0.01) {
+                    musicLines.emplace_back(PointF(x, area.top()), PointF(x, area.bottom()));
+                }
+            }
+            // Each staff's lines and spaces, and finer steps
+            for (const MusicGrid::Staff& st : g.staves) {
+                const double from = st.top - 4 * sp;
+                const double to = st.top + st.half * 2 * (st.lines - 1) + 4 * sp;
+                const double fineStep = m_gridSize < 0.5 ? st.half * (m_gridSize / 0.5) : st.half;
+                const double vy = visibleStep(fineStep);
+                const int first = int(std::ceil((from - st.top) / vy));
+                for (int k = first; st.top + k * vy <= to; ++k) {
+                    const double y = st.top + k * vy;
+                    const double inHalves = (y - st.top) / st.half;
+                    const bool onPosition = std::abs(inHalves - std::round(inHalves)) < 0.01;
+                    (onPosition ? musicLines : fineLines).emplace_back(PointF(area.left(), y), PointF(area.right(), y));
+                }
+            }
+            painter->setPen(fine);
+            painter->drawLines(fineLines);
+            painter->setPen(music);
+            painter->drawLines(musicLines);
         }
-        painter->drawLines(lines);
     }
     painter->restore();
 }
@@ -1864,6 +2279,16 @@ void AnalysisService::setGridVisible(bool visible)
     m_repaintRequested.notify();
 }
 
+bool AnalysisService::gridMusic() const { return m_gridMusic; }
+
+void AnalysisService::setGridMusic(bool music)
+{
+    m_gridMusic = music;
+    QSettings().setValue(QStringLiteral("analysis/gridMusic"), music);
+    m_stateChanged.notify();
+    m_repaintRequested.notify();
+}
+
 bool AnalysisService::snapToGrid() const { return m_snapToGrid; }
 
 void AnalysisService::setSnapToGrid(bool snap)
@@ -1877,7 +2302,7 @@ double AnalysisService::gridSize() const { return m_gridSize; }
 
 void AnalysisService::setGridSize(double spatiums)
 {
-    m_gridSize = std::clamp(spatiums, 0.25, 8.0);
+    m_gridSize = std::clamp(spatiums, 0.1, 8.0);
     QSettings().setValue(QStringLiteral("analysis/gridSize"), m_gridSize);
     m_stateChanged.notify();
     m_repaintRequested.notify();
@@ -1898,6 +2323,13 @@ QVariantMap AnalysisService::selectionProperties() const
     return {
         { "shape", int(o->shape) },
         { "closed", o->canFill() },
+        { "isSpline", o->shape == AnalysisObject::Shape::Spline },
+        { "splineClosed", o->closed },
+        { "sharp", o->sharp },
+        { "canEditPoints", [this, o]() {
+              AnalysisObject copy = *o;
+              return o->shape != AnalysisObject::Shape::Spline && convertToPoints(copy);
+          }() },
         { "isText", isText },
         { "isPlainText", o->shape == AnalysisObject::Shape::Text },
         { "color", colorText(o->color) },
@@ -1963,6 +2395,20 @@ void AnalysisService::setSelectionProperty(const QString& key, const QVariant& v
         o->underline = value.toBool();
     } else if (key == "font") {
         o->fontFamily = value.toString();
+    } else if (key == "editPoints") {
+        if (!convertToPoints(*o)) {
+            return;
+        }
+    } else if (key == "sharp") {
+        if (o->shape != AnalysisObject::Shape::Spline) {
+            return;
+        }
+        o->sharp = value.toBool();
+    } else if (key == "splineClosed") {
+        if (o->shape != AnalysisObject::Shape::Spline || (value.toBool() && o->points.size() < 3)) {
+            return;
+        }
+        o->closed = value.toBool();
     } else if (key == "align") {
         const QString a = value.toString();
         o->align = a == "center" ? AnalysisObject::Align::Center : a == "right" ? AnalysisObject::Align::Right

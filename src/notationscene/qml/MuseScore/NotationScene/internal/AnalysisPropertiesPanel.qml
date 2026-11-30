@@ -257,6 +257,52 @@ Rectangle {
                 }
             }
 
+            // Edit points: the shape becomes points to drag (deform it); double tap adds or removes a point
+            FlatButton {
+                Layout.fillWidth: true
+                visible: root.hasSel && root.sel.canEditPoints === true
+                text: qsTrc("notation", "Edit points (deform)")
+                toolTipTitle: qsTrc("notation", "Every corner becomes a point you can drag")
+                onClicked: root.set("editPoints", true)
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                visible: root.hasSel && root.sel.isSpline === true
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    FlatButton {
+                        Layout.fillWidth: true
+                        text: qsTrc("notation", "Smooth")
+                        accentButton: root.hasSel && !root.sel.sharp
+                        onClicked: root.set("sharp", false)
+                    }
+                    FlatButton {
+                        Layout.fillWidth: true
+                        text: qsTrc("notation", "Corners")
+                        accentButton: root.hasSel && root.sel.sharp === true
+                        onClicked: root.set("sharp", true)
+                    }
+                    FlatButton {
+                        Layout.fillWidth: true
+                        text: root.hasSel && root.sel.splineClosed ? qsTrc("notation", "Open") : qsTrc("notation", "Close")
+                        onClicked: root.set("splineClosed", !(root.hasSel && root.sel.splineClosed))
+                    }
+                }
+
+                StyledTextLabel {
+                    Layout.fillWidth: true
+                    text: qsTrc("notation", "Drag a point to move it. Double tap on the line: a new point; on a point: remove it.")
+                    wrapMode: Text.WordWrap
+                    horizontalAlignment: Text.AlignLeft
+                    opacity: 0.75
+                }
+            }
+
             // Rotation and order
             RowLayout {
                 Layout.fillWidth: true

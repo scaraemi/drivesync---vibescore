@@ -99,7 +99,8 @@ struct AnalysisObject {
     bool underline = false;
     QString fontFamily;           // empty: the app's font
     Align align = Align::Left;
-    bool closed = false;          // Spline: through the first point again (then it can be filled)
+    bool closed = false;
+    bool sharp = false;           // Spline: straight segments between the points (corners), not a smooth curve          // Spline: through the first point again (then it can be filled)
 
     bool canFill() const { return (isClosed(shape) && shape != Shape::Highlight) || (shape == Shape::Spline && closed); }
 };

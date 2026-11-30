@@ -119,6 +119,9 @@ public:
     virtual void setSnapToGrid(bool snap) = 0;
     virtual double gridSize() const = 0;
     virtual void setGridSize(double spatiums) = 0;
+    //! The grid follows the music: staff lines and spaces, note heads, barlines (finer steps in between)
+    virtual bool gridMusic() const = 0;
+    virtual void setGridMusic(bool music) = 0;
 
     //! The style of the selected object, for the properties panel. Keys: shape, closed, isText, color, fill ("" =
     //! none), opacity, width, dash (solid, dashed, dotted), rotation, text, textSize, bold, italic, underline, font,

@@ -345,7 +345,10 @@ Item {
                 menuModel: [
                     { id: "show", title: qsTrc("notation", "Show grid"), checkable: true, checked: toolbarModel.gridVisible },
                     { id: "snap", title: qsTrc("notation", "Snap to grid"), checkable: true, checked: toolbarModel.snapToGrid },
+                    { id: "music", title: qsTrc("notation", "Grid on the music (staff lines, notes, barlines)"), checkable: true, checked: toolbarModel.gridMusic },
                     {},
+                    { id: "size:0.1", title: qsTrc("notation", "Grid: a tenth of a space"), checkable: true, checked: Math.abs(toolbarModel.gridSize - 0.1) < 0.001 },
+                    { id: "size:0.25", title: qsTrc("notation", "Grid: a quarter of a space"), checkable: true, checked: toolbarModel.gridSize === 0.25 },
                     { id: "size:0.5", title: qsTrc("notation", "Grid: half a space"), checkable: true, checked: toolbarModel.gridSize === 0.5 },
                     { id: "size:1", title: qsTrc("notation", "Grid: 1 space"), checkable: true, checked: toolbarModel.gridSize === 1 },
                     { id: "size:2", title: qsTrc("notation", "Grid: 2 spaces"), checkable: true, checked: toolbarModel.gridSize === 2 },
@@ -357,6 +360,8 @@ Item {
                         toolbarModel.setGridVisible(!toolbarModel.gridVisible)
                     } else if (itemId === "snap") {
                         toolbarModel.setSnapToGrid(!toolbarModel.snapToGrid)
+                    } else if (itemId === "music") {
+                        toolbarModel.setGridMusic(!toolbarModel.gridMusic)
                     } else if (itemId.startsWith("size:")) {
                         toolbarModel.setGridSize(Number(itemId.substring(5)))
                         if (!toolbarModel.gridVisible) {
