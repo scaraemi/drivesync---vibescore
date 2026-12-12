@@ -27,8 +27,35 @@ Tutto si trova nell'ultima [release](https://github.com/scaraemi/drivesync---vib
 |---|---|
 | `VibeScore-Drive-android-arm64.apk` | Android 9 o successivo. Va aperto sul telefono, consentendo l'installazione di app da quella sorgente |
 | `MuseScore-Drive-windows-x64.msi` | Windows 10/11 a 64 bit. Se compare SmartScreen: *Ulteriori informazioni → Esegui comunque* (il pacchetto non è firmato) |
-| `MuseScore-Drive-macos.dmg` | macOS. L'app ha solo una firma ad hoc: al primo avvio usa clic destro → *Apri*, oppure *Impostazioni → Privacy e sicurezza → Apri comunque* |
+| `MuseScore-Drive-macos.dmg` | macOS (Intel e Apple Silicon). L'app non è firmata da Apple: al primo avvio macOS la blocca, vedi [Aprire l'app su macOS](#aprire-lapp-su-macos) |
 | `*symbols*`, `SHA256SUMS.txt` | Servono solo a leggere i rapporti di crash e a verificare i download |
+
+### Aprire l'app su macOS
+
+L'app non è firmata da uno sviluppatore registrato presso Apple, quindi al primo avvio macOS la blocca. Si sblocca una
+volta sola.
+
+1. Apri il `.dmg` e trascina l'app in **Applicazioni**.
+2. Fai doppio clic sull'app. Compare un avviso, scegli **Fine** o **OK** (non *Sposta nel Cestino*).
+3. Sblocca l'app, a seconda della versione di macOS:
+   - **macOS 13 Ventura o successivo:** menu  → **Impostazioni di Sistema** → **Privacy e sicurezza** nella barra a
+     sinistra. Scorri **fino in fondo**, alla sezione **Sicurezza**: c'è la riga sull'app bloccata con il pulsante
+     **Apri comunque**. Poi conferma con **Apri** e la password del Mac. Il pulsante resta per circa un'ora dopo il
+     tentativo di apertura: se non c'è, ripeti il passo 2.
+   - **macOS 12 Monterey o precedente:** menu  → **Preferenze di Sistema** → **Sicurezza e Privacy** → scheda
+     **Generali** → **Apri comunque**. Oppure clic destro sull'app → **Apri** → **Apri**.
+
+**Se dice che l'app "è danneggiata"**, oppure il pulsante *Apri comunque* non compare, usa il Terminale
+(Applicazioni → Utility → Terminale), incolla questa riga e premi Invio:
+
+```
+xattr -dr com.apple.quarantine /Applications/MuseScore*.app
+```
+
+Poi apri l'app normalmente. Il comando toglie solo il segno "scaricato da internet" che fa scattare il blocco.
+
+Sui Mac con chip Apple (M1 e successivi) al primo avvio macOS può chiedere di installare **Rosetta**: accetta, serve
+perché l'app è compilata per Intel.
 
 Dopo la prima installazione **gli aggiornamenti arrivano dall'app**. Il controllo avviene all'avvio, al ritorno in
 primo piano e ogni 2 ore. Ogni aggiornamento ha un'opzione *Non chiedermelo più*. Su Android si scarica e si
