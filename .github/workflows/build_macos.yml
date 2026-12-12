@@ -269,6 +269,7 @@ jobs:
     - name: Prepare ccache files for saving
       id: prepare-save-ccache
       if: always()
+      continue-on-error: true # the cache is optional: its failure must not fail the build
       run: |
         ccache --recompress 10
         echo "CCACHE_TIMESTAMP=$(date -u +"%F-%T")" | tee -a $GITHUB_OUTPUT
