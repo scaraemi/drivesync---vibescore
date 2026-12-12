@@ -177,8 +177,10 @@ jobs:
         HOMEBREW_NO_INSTALL_CLEANUP: 1
         HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
       run: |
-        bash ./buildscripts/ci/tools/setup_ccache_config.sh
-        brew install ccache
+        brew install ccache || true
+        if command -v ccache >/dev/null; then
+          bash ./buildscripts/ci/tools/setup_ccache_config.sh
+        fi
 
     - name: Install Qt
       # uses: jurplel/install-qt-action@v4
