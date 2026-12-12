@@ -1,6 +1,7 @@
 #include "processor.h"
 
 #include "config.h"
+#include "sync.h"
 #include "version.h"
 
 #include "base/source/fstreamer.h"
@@ -17,16 +18,19 @@ using namespace Steinberg::Vst;
 namespace scorebridge {
 
 static const int32 kStateMagic = 0x31524253;   // "SBR1"
-static const int32 kStateVersion = 1;
+static const int32 kStateVersion = 2;   // 2: + the Sync ID
 static const size_t kMaxEventsPerBlock = 8192;
 
 //! Takes the Player's events into a preallocated list
 class Processor::Collector : public Sink
 {
 public:
-    explicit Collector(std::vector<Midi>& out) : m_out(out) { m_out.clear(); }
+    Collector(std::vector<Midi>& out, bool notes) : m_out(out), m_notes(notes) { m_out.clear(); }
     void midi(int offset, uint8_t channel, uint8_t status, uint8_t d1, uint8_t d2) override
     {
+        if (!m_notes && (status == 0x80 || status == 0x90 || status == 0xA0)) {
+            return;   // the track's MIDI plays the notes: the score gives programs and controllers only
+        }
         if (m_out.size() < m_out.capacity()) {
             m_out.push_back({ offset, channel, status, d1, d2, true });
         }
@@ -34,6 +38,7 @@ public:
 
 private:
     std::vector<Midi>& m_out;
+    bool m_notes;
 };
 
 Processor::Processor()
@@ -42,7 +47,13 @@ Processor::Processor()
     for (uint32 i = 0; i < kNumParams; ++i) {
         m_params[i] = kDefaults[i];
     }
+    for (int in = 0; in < 16; ++in) {
+        for (int key = 0; key < 128; ++key) {
+            m_liveChannel[in][key] = uint8_t(in);
+        }
+    }
     m_shared = Shared::create();
+    m_shared->setSyncId(newSyncId());   // a plugin with a saved state gets its own back in setState
     // Tests: hosts without a transport of their own (pedalboard) report a stopped one
     const char* fr = std::getenv("SCOREBRIDGE_FREE_RUN");
     m_freeRun = fr && *fr == '1';
@@ -250,6 +261,27 @@ void Processor::dispatch(const Midi& m, IEventList* out, bool live)
     out->addEvent(e);
 }
 
+uint8_t Processor::scoreChannelOf(uint8_t key, double tick, uint8_t fallback) const
+{
+    // The clip's notes are the score's: the same key at the same time tells the score's channel (the clip has
+    // 16 channels or, in Ableton Live, only one; the score up to 128, each with its instrument)
+    if (!m_seq) {
+        return fallback;
+    }
+    const auto& ev = m_seq->events;
+    const double tol = m_seq->division / 16.0;
+    auto it = std::lower_bound(ev.begin(), ev.end(), tick - tol, [](const Event& e, double t) { return double(e.tick) < t; });
+    int best = -1;
+    double bestDist = tol + 1;
+    for (; it != ev.end() && double(it->tick) <= tick + tol; ++it) {
+        if (it->status == 0x90 && it->d1 == key && std::fabs(double(it->tick) - tick) < bestDist) {
+            bestDist = std::fabs(double(it->tick) - tick);
+            best = it->channel;
+        }
+    }
+    return best >= 0 ? uint8_t(best) : fallback;
+}
+
 tresult PLUGIN_API Processor::process(ProcessData& data)
 {
     // Parameters
@@ -259,7 +291,7 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
             IParamValueQueue* q = changes->getParameterData(i);
             ParamValue value;
             int32 offset;
-            if (q && q->getParameterId() < kNumParams && q->getPointCount() > 0
+            if (q && q->getParameterId() < kNumParams && q->getParameterId() != kSyncId && q->getPointCount() > 0
                 && q->getPoint(q->getPointCount() - 1, offset, value) == kResultTrue) {
                 m_params[q->getParameterId()] = value;
             }
@@ -268,6 +300,11 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
     const int transpose = transposeSemis(m_params[kTranspose].load());
     if (transpose != m_transpose) {
         transposeChanged = true;
+    }
+    const int source = sourceOf(m_params[kSource].load());
+    if (source != m_source) {
+        m_source = source;
+        transposeChanged = true;   // the same: what sounds stops, the state is set again where it plays
     }
 
     // A new score or a new synth from the other threads
@@ -323,7 +360,7 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
     }
 
     // Before the transposition changes: the notes that sound end with the old one
-    Collector collect(m_score);
+    Collector collect(m_score, m_source == kSourceScore);
     if (transposeChanged && data.outputEvents && m_params[kMidiOut].load() >= 0.5) {
         for (uint8_t ch = 0; ch < 16; ++ch) {
             Midi off { 0, ch, 0xB0, kCtrlAllNotesOff, 0, true };
@@ -349,13 +386,22 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
             }
             const int off = std::clamp(e.sampleOffset, 0, frames - 1);
                     switch (e.type) {
-            case Vst::Event::kNoteOnEvent:
-                m = { off, uint8_t(e.noteOn.channel & 15), 0x90, uint8_t(e.noteOn.pitch & 127),
-                      uint8_t(std::clamp(int(e.noteOn.velocity * 127.f + 0.5f), 1, 127)), false };
+            case Vst::Event::kNoteOnEvent: {
+                const uint8_t in = uint8_t(e.noteOn.channel & 15), key = uint8_t(e.noteOn.pitch & 127);
+                uint8_t ch = in;
+                if (m_source == kSourceTrack && playing) {
+                    ch = scoreChannelOf(key, startTick + off * ticksPerSample, in);
+                }
+                m_liveChannel[in][key] = ch;
+                m = { off, ch, 0x90, key, uint8_t(std::clamp(int(e.noteOn.velocity * 127.f + 0.5f), 1, 127)), false };
                 return true;
-            case Vst::Event::kNoteOffEvent:
-                m = { off, uint8_t(e.noteOff.channel & 15), 0x80, uint8_t(e.noteOff.pitch & 127), 0, false };
+            }
+            case Vst::Event::kNoteOffEvent: {
+                const uint8_t in = uint8_t(e.noteOff.channel & 15), key = uint8_t(e.noteOff.pitch & 127);
+                m = { off, m_liveChannel[in][key], 0x80, key, 0, false };
+                m_liveChannel[in][key] = in;
                 return true;
+            }
             default:
                 break;
             }
@@ -448,13 +494,17 @@ tresult PLUGIN_API Processor::setState(IBStream* state)
         if (!s.readDouble(v)) {
             return kResultFalse;
         }
-        if (i < kNumParams) {
+        if (i < kNumParams && i != kSyncId) {
             m_params[size_t(i)] = std::clamp(v, 0.0, 1.0);
         }
     }
     std::string soundFont, mscz, smf;
     if (!readBlob(s, soundFont) || !readBlob(s, mscz) || !readBlob(s, smf)) {
         return kResultFalse;
+    }
+    int32 syncId = 0;
+    if (version >= 2 && s.readInt32(syncId) && syncId > 0 && syncId < kSyncIdRange) {
+        m_shared->setSyncId(syncId);   // before the MIDI: its files go under this id
     }
     m_shared->setSoundFont(soundFont);
     m_shared->setScore(std::move(mscz));
@@ -474,6 +524,7 @@ tresult PLUGIN_API Processor::getState(IBStream* state)
     writeBlob(s, m_shared->soundFont());
     writeBlob(s, m_shared->score());
     writeBlob(s, m_shared->midi());
+    s.writeInt32(m_shared->syncId());
     return kResultOk;
 }
 }

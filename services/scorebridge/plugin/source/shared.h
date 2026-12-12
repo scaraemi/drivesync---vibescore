@@ -95,6 +95,13 @@ public:
     std::atomic<bool> playing { false };
     std::atomic<double> tick { 0 };       // in the sequence's ticks (MuseScore's: 480 per quarter note)
 
+    // The DAW scripts' link (sync.h): the plugin's id, kept in its state, and the track's name
+    void setSyncId(int id);
+    int syncId() const { return m_syncId.load(); }
+    void setTrackName(std::string name);
+    //! Writes the score for the DAW scripts again (after the id or the name changed)
+    void writeSyncFiles();
+
     // What the editor shows about the sound
     void setSoundStatus(std::string s);
     std::string soundStatus() const;
@@ -106,5 +113,9 @@ private:
     std::string m_mscz, m_smf, m_soundFont, m_soundStatus;
     std::atomic<uint64_t> m_revision { 0 };
     std::atomic<uint64_t> m_soundFontRevision { 0 };
+    std::atomic<int> m_syncId { 0 };
+    std::string m_trackName;
+    std::shared_ptr<const Sequence> m_lastSequence;   // of m_smf
+    std::mutex m_syncMutex;                           // one writer of the sync files at a time
 };
 }

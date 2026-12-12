@@ -1,5 +1,7 @@
 #include "shared.h"
 
+#include "sync.h"
+
 #include <map>
 
 namespace scorebridge {
@@ -67,10 +69,47 @@ bool Shared::setMidi(std::string smf, std::string* error)
     {
         std::lock_guard<std::mutex> lock(m_mutex);
         m_smf = std::move(smf);
+        m_lastSequence = seq;
     }
     sequences.publish(std::move(seq));
     ++m_revision;
+    writeSyncFiles();
     return true;
+}
+
+void Shared::setSyncId(int id)
+{
+    if (m_syncId.exchange(id) != id) {
+        writeSyncFiles();
+    }
+}
+
+void Shared::setTrackName(std::string name)
+{
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        if (m_trackName == name) {
+            return;
+        }
+        m_trackName = std::move(name);
+    }
+    writeSyncFiles();
+}
+
+void Shared::writeSyncFiles()
+{
+    std::lock_guard<std::mutex> writing(m_syncMutex);
+    std::string smf, name;
+    std::shared_ptr<const Sequence> seq;
+    {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        smf = m_smf;
+        name = m_trackName;
+        seq = m_lastSequence;
+    }
+    if (seq && !smf.empty()) {
+        writeSync(m_syncId.load(), name, smf, *seq);
+    }
 }
 
 std::string Shared::midi() const

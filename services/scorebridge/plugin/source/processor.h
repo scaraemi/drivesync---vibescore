@@ -50,6 +50,7 @@ private:
     void loaderLoop();
     void requestSynth();
     void dispatch(const Midi& m, Steinberg::Vst::IEventList* out, bool live);
+    uint8_t scoreChannelOf(uint8_t key, double tick, uint8_t fallback) const;
 
     std::shared_ptr<Shared> m_shared;
     Player m_player;
@@ -59,6 +60,8 @@ private:
 
     std::array<std::atomic<double>, kNumParams> m_params;
     int m_transpose = 0;
+    int m_source = kSourceScore;
+    uint8_t m_liveChannel[16][128] = {};   // where a note of the host went, for its note off
     double m_rate = 44100;
     bool m_freeRun = false;
     int64_t m_freeRunSamples = 0;   // the clock of a host without transport

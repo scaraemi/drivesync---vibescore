@@ -59,6 +59,8 @@ add_library(sb_core STATIC
     source/shared.h
     source/synth.cpp
     source/synth.h
+    source/sync.cpp
+    source/sync.h
 )
 target_compile_features(sb_core PUBLIC cxx_std_17)
 set_target_properties(sb_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
