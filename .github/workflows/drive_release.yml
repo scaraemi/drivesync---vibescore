@@ -82,8 +82,11 @@ jobs:
           cat > notes.md <<EOF
           VibeScore (Android) and MuseScore Studio (Windows, macOS) with the Google Drive tab.
 
-          macOS: open the .dmg and drag the app to Applications. It is not signed with an Apple Developer ID:
-          the first time, right-click the app > Open (or System Settings > Privacy & Security > Open Anyway).
+          macOS: apri il .dmg e trascina l'app in Applicazioni. Non è firmata da Apple, quindi al primo avvio viene
+          bloccata: Impostazioni di Sistema > Privacy e sicurezza, in fondo alla pagina > Apri comunque (macOS 12 e
+          precedenti: Preferenze di Sistema > Sicurezza e Privacy > Generali). Se dice "danneggiata" o il pulsante non
+          c'è, nel Terminale: xattr -dr com.apple.quarantine /Applications/MuseScore*.app
+          Istruzioni complete: https://github.com/scaraemi/drivesync---vibescore#aprire-lapp-su-macos
 
           Commit: ${GITHUB_SHA}
           EOF
