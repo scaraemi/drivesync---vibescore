@@ -19,6 +19,8 @@ public:
 
     void midi(int channel, int status, int d1, int d2);
     void render(float* left, float* right, int frames);
+    //! Not while it plays (setupProcessing): no SoundFont to load again
+    void setSampleRate(double rate);
     void allSoundsOff();
     //! Silence, with the reverb and the chorus emptied
     void reset();

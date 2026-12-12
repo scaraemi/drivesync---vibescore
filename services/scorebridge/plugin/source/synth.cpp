@@ -129,6 +129,14 @@ void Synth::render(float* left, float* right, int frames)
     fluid_synth_write_float(m_synth, frames, left, 0, 1, right, 0, 1);
 }
 
+void Synth::setSampleRate(double rate)
+{
+    if (rate != m_rate) {
+        fluid_synth_set_sample_rate(m_synth, float(rate));   // deprecated in 2.4 in favour of a new synth: not here
+        m_rate = rate;
+    }
+}
+
 void Synth::allSoundsOff()
 {
     fluid_synth_all_sounds_off(m_synth, -1);

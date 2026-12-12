@@ -75,5 +75,7 @@ private:
     bool m_quit = false;
     bool m_wantSynth = false;
     double m_wantRate = 0;
+    std::string m_loadedPath;   // what the newest synth has (hosts call setupProcessing again and again)
+    double m_loadedRate = 0;
 };
 }

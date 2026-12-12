@@ -125,6 +125,12 @@ tresult PLUGIN_API Processor::setupProcessing(ProcessSetup& setup)
     m_rate = setup.sampleRate > 0 ? setup.sampleRate : 44100;
     m_left.assign(size_t(std::max<int32>(setup.maxSamplesPerBlock, 1)), 0.f);
     m_right.assign(m_left.size(), 0.f);
+    // A new sample rate does not load the SoundFont again (seconds): the synth that plays changes its rate
+    if (m_synth) {
+        m_synth->setSampleRate(m_rate);
+        std::lock_guard<std::mutex> lock(m_loaderMutex);
+        m_loadedRate = m_rate;
+    }
     requestSynth();
     return AudioEffect::setupProcessing(setup);
 }
@@ -154,8 +160,6 @@ void Processor::requestSynth()
 void Processor::loaderLoop()
 {
     uint64_t soundFontRevision = m_shared->soundFontRevision();
-    std::string loadedPath;   // what the current synth has: hosts call setupProcessing again and again
-    double loadedRate = 0;
     std::unique_lock<std::mutex> lock(m_loaderMutex);
     while (!m_quit) {
         m_loaderCv.wait_for(lock, std::chrono::milliseconds(300));
@@ -181,16 +185,24 @@ void Processor::loaderLoop()
         if (path.empty() || !fileExists(path)) {
             path = defaultSoundFont();
         }
-        if (path == loadedPath && rate == loadedRate) {
-            lock.lock();
+        lock.lock();
+        if (path == m_loadedPath && rate == m_loadedRate) {
             continue;
         }
+        lock.unlock();
         m_shared->setSoundStatus(path.empty() ? "" : "Caricamento dei suoni: " + fileName(path) + "…");
         std::string error;
         std::shared_ptr<Synth> synth(Synth::create(path, rate, kMaxChannels, &error).release());
         if (synth) {
-            loadedPath = path;
-            loadedRate = rate;
+            {
+                std::lock_guard<std::mutex> relock(m_loaderMutex);
+                if (m_wantRate != rate && m_wantRate > 0) {   // the host changed its rate meanwhile: no reload
+                    synth->setSampleRate(m_wantRate);
+                    m_wantSynth = false;
+                }
+                m_loadedPath = path;
+                m_loadedRate = synth->sampleRate();
+            }
             m_shared->setSoundStatus(fileName(path));
             m_synths.publish(std::move(synth));
         } else {
