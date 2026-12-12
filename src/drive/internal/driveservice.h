@@ -95,6 +95,8 @@ public:
 
     void sync() override;
 
+    void allowHeldDeletions() override;
+
     QList<Item> items() const override;
     muse::async::Notification itemsChanged() const override;
     void openScore(const QString& relPath) override;
@@ -228,6 +230,7 @@ private:
     bool m_syncAgain = false;
     QDateTime m_lastStart;
     Status m_status;
+    bool m_allowDeletionsOnce = false;
     muse::async::Notification m_statusChanged;
 
     QHash<QString, Item> m_items;          // path -> item

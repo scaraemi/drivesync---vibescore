@@ -347,8 +347,58 @@ bool SyncEngine::scanLocal()
     return true;
 }
 
+//! A file moved or renamed on Drive (by another device, or on the web) keeps its id: the local copy follows it,
+//! instead of being deleted at the old path and listed as new at the other one
+void SyncEngine::followRemoteMoves()
+{
+    QHash<QString, QString> pathById;
+    for (auto it = m_remote.cbegin(); it != m_remote.cend(); ++it) {
+        if (!it->id.isEmpty()) {
+            pathById.insert(it->id, it.key());
+        }
+    }
+
+    const QString root = QDir::cleanPath(m_config.localRoot);
+    const QHash<QString, ManifestEntry> entries = m_manifest.entries;
+    for (auto it = entries.cbegin(); it != entries.cend(); ++it) {
+        const QString& from = it.key();
+        if (it->fileId.isEmpty() || m_remote.contains(from)) {
+            continue;
+        }
+        const QString to = pathById.value(it->fileId);
+        if (to.isEmpty() || to == from || m_manifest.entries.contains(to)) {
+            continue;
+        }
+        if (m_config.isOpenInApp && m_config.isOpenInApp(from)) {
+            m_duplicateRemote.insert(from); // left alone, not deleted: it follows once closed
+            m_report.skipped << from + ": open in the app";
+            continue;
+        }
+
+        ManifestEntry entry = it.value();
+        const QString fromAbs = root + '/' + from;
+        const QString toAbs = root + '/' + to;
+        if (QFileInfo::exists(fromAbs)) {
+            if (QFileInfo::exists(toAbs)) {
+                continue; // another file there: the plan decides as usual
+            }
+            QDir().mkpath(QFileInfo(toAbs).absolutePath());
+            if (!QDir().rename(fromAbs, toAbs)) {
+                m_duplicateRemote.insert(from);
+                m_report.skipped << from + ": cannot follow its move on Drive";
+                continue;
+            }
+            entry.localMtimeMs = QFileInfo(toAbs).lastModified().toMSecsSinceEpoch();
+            ++m_report.moved;
+        }
+        m_manifest.entries.remove(from);
+        m_manifest.entries.insert(to, entry);
+    }
+}
+
 void SyncEngine::planAndProcess()
 {
+    followRemoteMoves();
     scanLocal();
 
     QHash<QString, LocalState> local;
@@ -391,6 +441,13 @@ void SyncEngine::planAndProcess()
         && deletions > m_config.maxDeleteShare * synced) {
         m_report.errors << QStringLiteral("Stopped: %1 of %2 synced files would be deleted. "
                                           "Check the folders, then allow it explicitly.").arg(deletions).arg(synced);
+        for (const PlannedItem& item : std::as_const(m_queue)) {
+            if (item.action == SyncAction::DeleteLocal) {
+                m_report.heldDeletions << item.path + QStringLiteral(" (here)");
+            } else if (item.action == SyncAction::DeleteRemote) {
+                m_report.heldDeletions << item.path + QStringLiteral(" (on Drive)");
+            }
+        }
         m_report.aborted = true;
         m_queue.clear();
         finish();

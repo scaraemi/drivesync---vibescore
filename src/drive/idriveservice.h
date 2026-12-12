@@ -72,6 +72,7 @@ public:
         int lastTransfers = 0;
         QStringList conflicts;     // names of the conflict copies made by the last run
         QStringList problems;      // errors and skipped files of the last run, for the user
+        QStringList heldDeletions; // deletions the safety guard stopped ("path (here)" / "path (on Drive)")
         QString fetching;          // a score being downloaded to be opened
     };
 
@@ -93,6 +94,9 @@ public:
     virtual muse::Ret setFolder(const QString& linkOrId) = 0;
 
     virtual void sync() = 0;
+    //! The safety guard stopped many deletions: shows them, and after a confirmation syncs once allowing them
+    //! (deleted files go to Drive's trash, or to the local .drivesync/trash)
+    virtual void allowHeldDeletions() = 0;
 
     //! The whole Drive folder, as of the last sync (kept between runs of the app)
     virtual QList<Item> items() const = 0;

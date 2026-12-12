@@ -178,6 +178,18 @@ QString DriveModel::setFolder(const QString& linkOrId)
     return ret ? QString() : QString::fromStdString(ret.text());
 }
 
+int DriveModel::heldDeletions() const
+{
+    return driveService() ? int(driveService()->status().heldDeletions.size()) : 0;
+}
+
+void DriveModel::allowDeletions()
+{
+    if (driveService()) {
+        driveService()->allowHeldDeletions();
+    }
+}
+
 void DriveModel::syncNow()
 {
     if (driveService()) {

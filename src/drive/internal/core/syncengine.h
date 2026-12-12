@@ -65,6 +65,8 @@ struct SyncReport
     QStringList conflicts;  // paths of the conflict copies made, or the conflicting paths with ReportOnly
     QStringList skipped;    // not synced this time, retried on the next run
     QStringList errors;
+    QStringList heldDeletions;  // the guard stopped the run: what would have been deleted, "path" + " (here)" / " (on Drive)"
+    int moved = 0;              // local copies that followed a move or rename made on Drive
     bool aborted = false;
 
     bool ok() const { return errors.isEmpty() && !aborted; }
@@ -155,6 +157,7 @@ private:
     QHash<QString, QString> m_remoteDirs;     // relDir -> folder id ("" = root)
     QList<QPair<QString, QString> > m_folderQueue; // (folder id, relDir) still to list
     QSet<QString> m_duplicateRemote;
+    void followRemoteMoves();
     QHash<QString, LocalFile> m_local;
     QList<PlannedItem> m_queue;
 };

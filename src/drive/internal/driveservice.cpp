@@ -362,6 +362,44 @@ void DriveService::scheduleSync(int delayMs)
     m_syncTimer.start(delayMs);
 }
 
+void DriveService::allowHeldDeletions()
+{
+    const QStringList held = m_status.heldDeletions;
+    if (held.isEmpty()) {
+        return;
+    }
+    QStringList shown = held.mid(0, 12);
+    for (QString& line : shown) {
+        line.replace(QStringLiteral(" (here)"), QStringLiteral(" — ") + muse::qtrc("drive", "on this device"));
+        line.replace(QStringLiteral(" (on Drive)"), QStringLiteral(" — ") + muse::qtrc("drive", "on Drive, for everyone"));
+    }
+    if (held.size() > shown.size()) {
+        shown << muse::qtrc("drive", "and %n more", nullptr, int(held.size() - shown.size()));
+    }
+
+    IInteractive::ButtonData keep(int(IInteractive::Button::CustomButton) + 1, muse::trc("drive", "Keep them"), true);
+    keep.role = IInteractive::ButtonRole::RejectRole;
+    IInteractive::ButtonData del(int(IInteractive::Button::CustomButton) + 2, muse::trc("drive", "Delete them"));
+    del.role = IInteractive::ButtonRole::DestructiveRole;
+
+    const QString text = muse::qtrc("drive", "These files were deleted on the other side, and the sync would delete them "
+                                              "here too:")
+                         + QStringLiteral("\n\n") + shown.join('\n') + QStringLiteral("\n\n")
+                         + muse::qtrc("drive", "Deleted files go to Drive's trash, or to the .drivesync/trash folder on "
+                                               "this device. If this is not what you expect, keep them and check the "
+                                               "Drive folder first.");
+    interactive()->question(muse::trc("drive", "Delete these files?"), IInteractive::Text(text.toStdString()), { keep, del },
+                            keep.btn)
+    .onResolve(this, [this, delBtn = del.btn](const IInteractive::Result& result) {
+        if (!result.isButton(delBtn)) {
+            return;
+        }
+        LOGI() << "Drive sync: deletions allowed once by the user";
+        m_allowDeletionsOnce = true;
+        sync();
+    });
+}
+
 void DriveService::sync()
 {
     if (!isAvailable() || !m_auth->isSignedIn() || folderId().isEmpty()) {
@@ -393,6 +431,8 @@ void DriveService::sync()
     config.includePatterns = { QStringLiteral("*.mscz"), QStringLiteral("*.vsanalysis") };
     config.isOpenInApp = [this](const QString& relPath) { return isOpenInApp(relPath); };
     config.onDemand = true;
+    config.allowMassDelete = m_allowDeletionsOnce;
+    m_allowDeletionsOnce = false;
     // On demand, but the analysis layers of the scores on this device always come with them
     config.wanted = [this](const QString& relPath) {
         return m_wanted.contains(relPath) || (isCompanionFile(relPath) && isScoreOnDevice(relPath));
@@ -434,6 +474,10 @@ void DriveService::onFinished(const drivesync::SyncReport& report)
         m_status.conflicts << QFileInfo(c).completeBaseName();
     }
     m_status.problems = report.errors;
+    m_status.heldDeletions = report.heldDeletions;
+    if (report.moved > 0) {
+        LOGI() << "Drive sync: " << report.moved << " local copies followed a move on Drive";
+    }
     for (const QString& s : report.skipped) {
         // Waiting for the score to be closed, or for another device to save it: not a problem
         if (!s.endsWith(QStringLiteral(": open in the app")) && !s.contains(QStringLiteral(": locked on Drive"))) {

@@ -41,6 +41,7 @@ class DriveModel : public QObject, public muse::Contextable, public muse::async:
     Q_PROPERTY(QString state READ state NOTIFY statusChanged)
     Q_PROPERTY(QString statusText READ statusText NOTIFY statusChanged)
     Q_PROPERTY(QStringList problems READ problems NOTIFY statusChanged)
+    Q_PROPERTY(int heldDeletions READ heldDeletions NOTIFY statusChanged)
     Q_PROPERTY(QString rootPath READ rootPath CONSTANT)
 
     //! The folder shown ("" = the Drive folder itself), and its scores and subfolders
@@ -63,6 +64,7 @@ public:
     QString state() const;
     QString statusText() const;
     QStringList problems() const;
+    int heldDeletions() const;
     QString rootPath() const;
 
     Q_INVOKABLE void load();
@@ -72,6 +74,7 @@ public:
     //! Returns an error message, or an empty string when it worked
     Q_INVOKABLE QString setFolder(const QString& linkOrId);
     Q_INVOKABLE void syncNow();
+    Q_INVOKABLE void allowDeletions();
     Q_INVOKABLE void copyToDrive(const QString& scorePath);
     //! Scores of this computer, copied into the folder shown
     Q_INVOKABLE void addFromComputer();

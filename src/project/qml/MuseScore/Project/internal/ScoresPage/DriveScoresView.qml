@@ -339,6 +339,17 @@ Item {
             }
         }
 
+        // The safety guard stopped many deletions: see them, and allow them if they are meant
+        FlatButton {
+            visible: root.isReady && root.driveModel !== null && root.driveModel.heldDeletions > 0
+            text: qsTrc("project", "Show the files that would be deleted…")
+
+            navigation.panel: navPanel
+            navigation.column: 12
+
+            onClicked: root.driveModel.allowDeletions()
+        }
+
         Repeater {
             model: root.isReady && root.driveModel ? root.driveModel.problems : []
 
