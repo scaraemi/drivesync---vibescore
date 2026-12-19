@@ -2,6 +2,7 @@
 #include "../source/player.h"
 #include "../source/sequence.h"
 #include "../source/shared.h"
+#include "../source/sync.h"
 
 #include <cmath>
 #include <cstdio>
@@ -105,7 +106,10 @@ struct Rec : Sink {
 int main()
 {
     // Tempo 60 BPM; port 1 (channels 16..31): program 40, a note at beat 1 lasting 2 beats, another at beat 4
-    const std::string conductor = track({ { 0, b({ 0xFF, 0x51, 0x03, 0x0F, 0x42, 0x40 }) } });
+    const std::string conductor = track({ { 0, b({ 0xFF, 0x51, 0x03, 0x0F, 0x42, 0x40 }) },
+                                          { 0, b({ 0xFF, 0x58, 0x04, 3, 2, 24, 8 }) },          // 3/4
+                                          { 1440, b({ 0xFF, 0x58, 0x04, 6, 3, 24, 8 }) },       // 6/8 after a bar
+                                          { 0, b({ 0xFF, 0x51, 0x03, 0x07, 0xA1, 0x20 }) } }); // 120 BPM
     const std::string part = track({
         { 0, b({ 0xFF, 0x21, 0x01, 0x01 }) },
         { 0, b({ 0xC2, 40 }) },
@@ -129,6 +133,20 @@ int main()
     CHECK(seq->events[2].status == 0x90 && seq->events[2].channel == 18 && seq->events[2].offTick == 1440);
     CHECK(std::abs(seq->tickToSeconds(960) - 2.0) < 1e-9);   // 60 BPM
     CHECK(std::abs(seq->secondsToTick(1.5) - 720) < 1e-9);
+    CHECK(seq->timeSigs.size() == 2 && seq->timeSigs[0].numerator == 3 && seq->timeSigs[0].denominator == 4
+          && seq->timeSigs[1].tick == 1440 && seq->timeSigs[1].numerator == 6 && seq->timeSigs[1].denominator == 8);
+    CHECK(seq->tempos.size() == 2 && std::abs(seq->tickToSeconds(1440 + 480) - 3.5) < 1e-9);   // 3 s, then 120 BPM
+
+    // The text the DAW scripts read
+    const std::string text = syncText(*seq, 42, "Violino", midiHash(file));
+    CHECK(text.find("id 42\n") != std::string::npos);
+    CHECK(text.find("name Violino\n") != std::string::npos);
+    CHECK(text.find("tempo 0.000000 60.000\n") != std::string::npos);
+    CHECK(text.find("tempo 3.000000 120.000\n") != std::string::npos);
+    CHECK(text.find("timesig 3.000000 6 8\n") != std::string::npos);
+    CHECK(text.find("note 1.000000 2.000000 2 60 90\n") != std::string::npos);   // port 1 channel 2 -> 2
+    CHECK(text.find("program 0.000000 2 40\n") != std::string::npos);
+    CHECK(midiHash(file) != midiHash(file + "x"));
 
     // Playing from the start, 100 ticks per sample block of 10 samples = 1000 ticks per block
     Player p;

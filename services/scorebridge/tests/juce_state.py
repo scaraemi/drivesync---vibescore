@@ -32,9 +32,12 @@ def with_component_state(raw: bytes, state: bytes) -> bytes:
     return b"VC2!" + struct.pack("<I", len(body)) + body + b"\0"
 
 
-def plugin_state(params, soundfont=b"", mscz=b"", midi=b""):
-    """The plugin's own format (processor.cpp): 'SBR1', version, parameters, SoundFont, .mscz, MIDI"""
-    out = struct.pack("<iii", 0x31524253, 1, len(params)) + b"".join(struct.pack("<d", v) for v in params)
+def plugin_state(params, soundfont=b"", mscz=b"", midi=b"", sync_id=None):
+    """The plugin's own format (processor.cpp): 'SBR1', version, parameters, SoundFont, .mscz, MIDI, Sync ID (2)"""
+    version = 1 if sync_id is None else 2
+    out = struct.pack("<iii", 0x31524253, version, len(params)) + b"".join(struct.pack("<d", v) for v in params)
     for blob in (soundfont, mscz, midi):
         out += struct.pack("<i", len(blob)) + blob
+    if sync_id is not None:
+        out += struct.pack("<i", sync_id)
     return out

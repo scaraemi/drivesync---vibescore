@@ -45,6 +45,8 @@ public:
     REFCOUNT_METHODS(EditController)
 
 private:
+    void showSyncId(int id);
+
     std::shared_ptr<Shared> m_shared;
     std::unique_ptr<Bridge> m_bridge;
     std::string m_trackName;

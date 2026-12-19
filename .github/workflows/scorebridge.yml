@@ -48,7 +48,7 @@ jobs:
 
       - name: Linux packages for the validator
         if: runner.os == 'Linux'
-        run: sudo apt-get update -q && sudo apt-get install -y -q libgtkmm-3.0-dev libjack-jackd2-dev libxcb-util-dev libxcb-cursor-dev libxcb-keysyms1-dev libxcb-xkb-dev libxkbcommon-x11-dev
+        run: sudo apt-get update -q && sudo apt-get install -y -q libgtkmm-3.0-dev libjack-jackd2-dev libxcb-util-dev libxcb-cursor-dev libxcb-keysyms1-dev libxcb-xkb-dev libxkbcommon-x11-dev lua5.4
 
       - name: Build
         run: |
@@ -81,7 +81,7 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Played in a host, and the link with MuseScore (stand-in)
+      - name: Played in a host, the link with MuseScore (stand-in), the DAW scripts (REAPER, Ableton Live)
         if: runner.os != 'Windows'
         working-directory: services/scorebridge
         env:
@@ -102,6 +102,10 @@ jobs:
     needs: plugin
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: services/scorebridge/daw
+
       - uses: actions/download-artifact@v4
         with:
           pattern: bundle-*
@@ -117,14 +121,20 @@ jobs:
             test -f "ScoreBridge.vst3/Contents/$a" || { echo "missing $a"; exit 1; }
           done
           zip -qr -X ScoreBridge.vst3.zip ScoreBridge.vst3
+          # The DAW scripts: clip on the track and tempo map from the score
+          cp services/scorebridge/daw/reaper/ScoreBridge_Sync.lua .
+          (cd services/scorebridge/daw/ableton && zip -qr -X "$GITHUB_WORKSPACE/ScoreBridge-AbletonLive.zip" ScoreBridge -x '*/__pycache__/*')
 
       - uses: actions/upload-artifact@v4
         with:
           name: ScoreBridge.vst3
-          path: ScoreBridge.vst3.zip
+          path: |
+            ScoreBridge.vst3.zip
+            ScoreBridge_Sync.lua
+            ScoreBridge-AbletonLive.zip
 
       - name: Publish (release scorebridge-plugin)
-        if: github.event_name == 'workflow_dispatch' || github.ref_name == 'drive' || github.ref_name == 'scorebridge'
+        if: github.event_name == 'workflow_dispatch' || github.ref_name == 'drive' || startsWith(github.ref_name, 'scorebridge')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -133,4 +143,4 @@ jobs:
             gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "ScoreBridge (VST3)" \
               --notes "A MuseScore score in a DAW: unzip and copy ScoreBridge.vst3 to the VST3 folder (see services/scorebridge/README.md). Needs MuseScore Drive with the DAW mode."
           fi
-          gh release upload "$tag" ScoreBridge.vst3.zip -R "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$tag" ScoreBridge.vst3.zip ScoreBridge_Sync.lua ScoreBridge-AbletonLive.zip -R "$GITHUB_REPOSITORY" --clobber

@@ -76,6 +76,9 @@ void readKeyValues(const std::string& path, void (*fn)(const std::string&, const
 
 std::string configDir()
 {
+    if (const std::string over = env("SCOREBRIDGE_CONFIG_DIR"); !over.empty()) {   // tests
+        return over;
+    }
 #ifdef _WIN32
     return joinPath(env("APPDATA"), "ScoreBridge");
 #elif defined(__APPLE__)

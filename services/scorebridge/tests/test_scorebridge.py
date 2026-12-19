@@ -50,9 +50,12 @@ def score_midi(notes, bpm=120, program=0, channel=0, port=None):
     return buf.getvalue()
 
 
-def load(midi=b"", mscz=b"", soundfont=SOUNDFONT, params=(0.769, 1.0, 1.0, 0.5)):
+DEFAULT_PARAMS = (0.769, 1.0, 1.0, 0.5, 0.0, 0.0, 1.0)
+
+
+def load(midi=b"", mscz=b"", soundfont=SOUNDFONT, params=DEFAULT_PARAMS, sync_id=None):
     p = pedalboard.load_plugin(PLUGIN)
-    state = juce_state.plugin_state(list(params), soundfont.encode(), mscz, midi)
+    state = juce_state.plugin_state(list(params), soundfont.encode(), mscz, midi, sync_id)
     p.raw_state = juce_state.with_component_state(p.raw_state, state)
     return p
 
@@ -83,7 +86,7 @@ def test_is_an_instrument():
     p = pedalboard.load_plugin(PLUGIN)
     assert p.is_instrument
     assert p.name == "ScoreBridge"
-    assert {"volume_db", "sound", "midi_out", "transpose_st"} <= set(p.parameters)
+    assert {"volume_db", "sound", "midi_out", "transpose_st", "sync_id", "source", "tempo_to_daw"} <= set(p.parameters)
 
 
 def test_state_round_trip():
@@ -91,8 +94,8 @@ def test_state_round_trip():
     p = load(midi=midi, mscz=b"PK fake mscz")
     st = juce_state.component_state(p.raw_state)
     magic, version, n = struct.unpack("<iii", st[:12])
-    assert magic == 0x31524253 and n == 4
-    assert st.endswith(midi)
+    assert magic == 0x31524253 and version == 2 and n == 7
+    assert midi in st
     assert b"PK fake mscz" in st
 
 
@@ -147,7 +150,7 @@ import sys, time
 sys.path.insert(0, {str(Path(__file__).parent)!r})
 import juce_state, pedalboard
 p = pedalboard.load_plugin({PLUGIN!r})
-p.raw_state = juce_state.with_component_state(p.raw_state, juce_state.plugin_state([0.769, 1, 1, 0.5], b"", b"OLD MSCZ", b""))
+p.raw_state = juce_state.with_component_state(p.raw_state, juce_state.plugin_state([0.769, 1, 1, 0.5, 0, 0, 1], b"", b"OLD MSCZ", b""))
 # the controller gets its link to the processor when the host connects them: give MuseScore time to answer
 for _ in range(100):
     time.sleep(0.1)
@@ -162,3 +165,63 @@ print("NEW" if b"NEW MSCZ" in st else "OLD", "MIDI" if b"MThd" in st else "NOMID
     assert "NEW MIDI" in r.stdout, (r.stdout, r.stderr, text)
     assert "file-content=OLD MSCZ" in text, text   # the plugin gave MuseScore the score it had
     assert "show embed=0" in text, text
+
+
+def sync_files(tmp_path, sync_id):
+    d = tmp_path / "sync"
+    return d / f"{sync_id}.sb", d / f"{sync_id}.mid"
+
+
+def test_writes_the_score_for_the_daw_scripts(tmp_path, monkeypatch):
+    """What the Reaper and Ableton scripts read (sync.h): tempi, time signatures and notes in quarter notes,
+    under the plugin's Sync ID, which it keeps in its state and shows as a parameter"""
+    monkeypatch.setenv("SCOREBRIDGE_CONFIG_DIR", str(tmp_path))
+    f = mido.MidiFile(ticks_per_beat=480)
+    conductor = mido.MidiTrack([mido.MetaMessage("set_tempo", tempo=mido.bpm2tempo(90)),
+                                mido.MetaMessage("time_signature", numerator=3, denominator=4),
+                                mido.MetaMessage("time_signature", numerator=6, denominator=8, time=1440),
+                                mido.MetaMessage("set_tempo", tempo=mido.bpm2tempo(140), time=0)])
+    part = mido.MidiTrack([mido.Message("program_change", program=40, channel=2),
+                           mido.Message("note_on", note=67, velocity=80, channel=2, time=480),
+                           mido.Message("note_off", note=67, channel=2, time=240)])
+    f.tracks += [conductor, part]
+    buf = io.BytesIO()
+    f.save(file=buf)
+    midi = buf.getvalue()
+
+    p = load(midi=midi, sync_id=123456)
+    assert abs(p.parameters["sync_id"].raw_value * 2 ** 20 - 123456) < 0.5
+    sb, mid = sync_files(tmp_path, 123456)
+    assert mid.read_bytes() == midi
+    text = sb.read_text()
+    assert "id 123456\n" in text
+    assert "tempo 0.000000 90.000\n" in text and "tempo 3.000000 140.000\n" in text
+    assert "timesig 0.000000 3 4\n" in text and "timesig 3.000000 6 8\n" in text
+    assert "note 1.000000 0.500000 2 67 80\n" in text
+    assert "program 0.000000 2 40\n" in text
+    # The id goes with the plugin's state
+    st = juce_state.component_state(p.raw_state)
+    assert struct.unpack("<i", st[-4:])[0] == 123456
+
+
+def test_a_new_plugin_has_its_own_id(tmp_path, monkeypatch):
+    monkeypatch.setenv("SCOREBRIDGE_CONFIG_DIR", str(tmp_path))
+    a = pedalboard.load_plugin(PLUGIN).parameters["sync_id"].raw_value
+    b = pedalboard.load_plugin(PLUGIN).parameters["sync_id"].raw_value
+    assert a > 0 and b > 0 and a != b
+
+
+@pytest.mark.skipif(not SOUNDFONT, reason="SCOREBRIDGE_SOUNDFONT not set")
+def test_track_midi_source():
+    """Source = Track MIDI: the score's notes are not played by the plugin (the DAW's clip has them); the clip's
+    notes sound, with the instrument of the score's note they match"""
+    score = score_midi([(2, 0.5, 72)], program=73, channel=3)   # a flute on channel 4
+    params = list(DEFAULT_PARAMS)
+    params[5] = 1.0
+    p = load(midi=score, params=params)
+    out = render(p, 2.0)
+    assert loudness(out, 1.02, 1.3) < 1e-4, "the plugin still plays the score itself"
+    clip = [(mido.Message("note_on", note=72, velocity=100).bytes(), 1.0),
+            (mido.Message("note_off", note=72).bytes(), 1.25)]
+    out = p.process(clip, 2.0, RATE, num_channels=2, buffer_size=512, reset=True)
+    assert loudness(out, 1.02, 1.3) > 1e-3, "the track's note does not sound"

@@ -92,6 +92,7 @@ std::shared_ptr<const Sequence> parseSmf(const uint8_t* data, size_t size, std::
     auto seq = std::make_shared<Sequence>();
     seq->division = int(division);
     std::map<int64_t, double> tempoAt;   // the last tempo at a tick wins
+    std::map<int64_t, std::pair<int, int>> timeSigAt;
     int maxChannel = 0;
 
     for (uint32_t t = 0; t < ntracks && r.ok && r.left() >= 8; ++t) {
@@ -126,6 +127,8 @@ std::shared_ptr<const Sequence> parseSmf(const uint8_t* data, size_t size, std::
                 }
                 if (type == 0x51 && mlen == 3) {
                     tempoAt[tick] = double(uint32_t(tr.p[0]) << 16 | uint32_t(tr.p[1]) << 8 | tr.p[2]);
+                } else if (type == 0x58 && mlen >= 2 && tr.p[0] > 0 && tr.p[1] < 8) {
+                    timeSigAt[tick] = { tr.p[0], 1 << tr.p[1] };
                 } else if (type == 0x21 && mlen == 1) {
                     port = tr.p[0];
                 } else if (type == 0x2F) {
@@ -193,6 +196,12 @@ std::shared_ptr<const Sequence> parseSmf(const uint8_t* data, size_t size, std::
         }
         seq->tempos.push_back({ tick, us, seconds });
         prev = &seq->tempos.back();
+    }
+    if (timeSigAt.empty() || timeSigAt.begin()->first != 0) {
+        timeSigAt.emplace(0, std::make_pair(4, 4));
+    }
+    for (const auto& [tick, ts] : timeSigAt) {
+        seq->timeSigs.push_back({ tick, ts.first, ts.second });
     }
     seq->channels = (maxChannel / 16 + 1) * 16;
     return seq;
