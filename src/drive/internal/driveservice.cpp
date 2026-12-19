@@ -452,6 +452,11 @@ void DriveService::sync()
 
 void DriveService::onFinished(const drivesync::SyncReport& report)
 {
+    // The link was a shortcut to the folder: from now on the folder itself
+    if (m_engine->config().remoteRootId != folderId()) {
+        LOGI() << "Drive folder link was a shortcut: using the folder it points to";
+        QSettings().setValue(FOLDER_ID_KEY, m_engine->config().remoteRootId);
+    }
     if (!report.aborted || !m_engine->remoteFiles().isEmpty()) {
         updateCatalog(*m_engine);
     }

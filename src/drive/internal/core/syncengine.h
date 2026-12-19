@@ -121,6 +121,7 @@ private:
         qint64 mtimeMs = 0;
     };
 
+    void checkRoot();
     void listRemote();
     void listNextRemoteFolder();
     bool scanLocal();

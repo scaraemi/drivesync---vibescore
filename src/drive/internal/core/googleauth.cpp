@@ -300,6 +300,18 @@ void GoogleAuth::onTokenReply(QNetworkReply* reply, bool signingIn)
         return;
     }
 
+    // Google's consent page lets the user untick the Drive permission: then the app sees no files at all
+    const QStringList granted = json.value("scope").toString().split(' ', Qt::SkipEmptyParts);
+    if (signingIn && !granted.isEmpty()) {
+        for (const QString& scope : m_config.scopes) {
+            if (!granted.contains(scope)) {
+                finishSignIn(QStringLiteral("Google did not give access to Google Drive. Sign in again and, on Google's page, "
+                                            "tick the box \"See, edit, create and delete all of your Google Drive files\"."));
+                return;
+            }
+        }
+    }
+
     m_accessToken = accessToken;
     m_expiresAt = QDateTime::currentDateTimeUtc().addSecs(json.value("expires_in").toInt(3600));
     const QString refreshToken = json.value("refresh_token").toString();

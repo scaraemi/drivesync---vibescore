@@ -19,6 +19,11 @@ bool DriveFile::isFolder() const
     return mimeType == FOLDER_MIME;
 }
 
+bool DriveFile::isShortcut() const
+{
+    return mimeType == SHORTCUT_MIME;
+}
+
 bool DriveFile::isGoogleNative() const
 {
     return !isFolder() && mimeType.startsWith(QLatin1String("application/vnd.google-apps."));
@@ -37,6 +42,12 @@ DriveFile DriveFile::fromJson(const QJsonObject& obj)
     f.modifiedTime = QDateTime::fromString(obj.value("modifiedTime").toString(), Qt::ISODateWithMs);
     f.lastModifyingUser = obj.value("lastModifyingUser").toObject().value("displayName").toString();
     f.lastModifiedByMe = obj.value("lastModifyingUser").toObject().value("me").toBool();
+
+    f.shortcutTargetId = obj.value("shortcutDetails").toObject().value("targetId").toString();
+    const QJsonObject capabilities = obj.value("capabilities").toObject();
+    if (capabilities.contains("canAddChildren")) {
+        f.canAddChildren = capabilities.value("canAddChildren").toBool();
+    }
 
     for (const QJsonValue& p : obj.value("parents").toArray()) {
         f.parents << p.toString();

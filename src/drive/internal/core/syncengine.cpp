@@ -245,13 +245,61 @@ void SyncEngine::run()
     m_duplicateRemote.clear();
 
     m_manifest.load(manifestPath());
-    if (m_manifest.remoteRootId != m_config.remoteRootId) {
-        // Another Drive folder: nothing from the old one is a valid base
-        m_manifest.entries.clear();
-        m_manifest.remoteRootId = m_config.remoteRootId;
-    }
+    checkRoot();
+}
 
-    listRemote();
+//! The folder must be reachable with the signed-in account before its contents are trusted: Drive answers a list
+//! of the children of a folder that the account cannot see with no files and no error, which would look like an
+//! empty folder (and could make the local copies look deleted).
+void SyncEngine::checkRoot()
+{
+    m_client->getFile(m_config.remoteRootId, [this](Result<DriveFile> result) {
+        if (!result.ok()) {
+            if (result.error.httpStatus == 404) {
+                m_report.errors << QStringLiteral(
+                    "This Google account cannot see the Drive folder. Ask its owner to share it with this account "
+                    "(as Editor), then open the folder with the link they shared.");
+            } else {
+                m_report.errors << QStringLiteral("Cannot open the Drive folder: %1").arg(result.error.toString());
+            }
+            m_report.aborted = true;
+            finish();
+            return;
+        }
+
+        const DriveFile& root = *result.value;
+        if (root.isShortcut() && !root.shortcutTargetId.isEmpty() && root.shortcutTargetId != m_config.remoteRootId) {
+            // A shortcut to the shared folder ("Add shortcut to Drive"): sync the folder it points to
+            m_config.remoteRootId = root.shortcutTargetId;
+            checkRoot();
+            return;
+        }
+        if (!root.isFolder()) {
+            m_report.errors << QStringLiteral("The Drive link is not a folder: '%1'.").arg(root.name);
+            m_report.aborted = true;
+            finish();
+            return;
+        }
+        if (root.trashed) {
+            m_report.errors << QStringLiteral("The Drive folder '%1' is in the trash.").arg(root.name);
+            m_report.aborted = true;
+            finish();
+            return;
+        }
+        if (!root.canAddChildren) {
+            m_report.errors << QStringLiteral(
+                "The Drive folder '%1' is shared with this account as Viewer: changes made here cannot be uploaded. "
+                "Ask its owner to make you an Editor.").arg(root.name);
+        }
+
+        if (m_manifest.remoteRootId != m_config.remoteRootId) {
+            // Another Drive folder: nothing from the old one is a valid base
+            m_manifest.entries.clear();
+            m_manifest.remoteRootId = m_config.remoteRootId;
+        }
+
+        listRemote();
+    });
 }
 
 void SyncEngine::listRemote()

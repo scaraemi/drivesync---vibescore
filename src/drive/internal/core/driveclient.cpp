@@ -20,7 +20,7 @@ using namespace drivesync;
 
 static const QString FIELDS = QStringLiteral(
     "id,name,mimeType,md5Checksum,headRevisionId,modifiedTime,size,trashed,parents,"
-    "contentRestrictions,lastModifyingUser(displayName,me)");
+    "contentRestrictions,lastModifyingUser(displayName,me),shortcutDetails(targetId),capabilities(canAddChildren)");
 
 static int httpStatus(QNetworkReply* reply)
 {

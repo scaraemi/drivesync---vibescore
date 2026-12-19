@@ -47,12 +47,16 @@ struct DriveFile
     bool lockedByMe = false;  // the signed-in Google account (on any device)
     QDateTime lockTime;
     bool lastModifiedByMe = false;
+    QString shortcutTargetId;    // a shortcut: the id of the file or folder it points to
+    bool canAddChildren = true;  // capabilities.canAddChildren: false where the folder is shared as Viewer
 
     bool isFolder() const;
+    bool isShortcut() const;
     bool isGoogleNative() const; // Docs, Sheets, ...: no binary content to sync
 
     static DriveFile fromJson(const QJsonObject& obj);
 };
 
 inline const QString FOLDER_MIME = QStringLiteral("application/vnd.google-apps.folder");
+inline const QString SHORTCUT_MIME = QStringLiteral("application/vnd.google-apps.shortcut");
 }
