@@ -536,7 +536,12 @@ Ret MobileInteractive::isAppExists(const std::string& appIdentifier) const
     return m_origin->isAppExists(appIdentifier);
 }
 
-Ret MobileInteractive::canOpenApp(const UriQuery& uri) const
+Ret MobileInteractive::canOpenAppSync(const UriQuery& uri) const
+{
+    return m_origin->canOpenAppSync(uri);
+}
+
+async::Promise<Ret> MobileInteractive::canOpenApp(const UriQuery& uri) const
 {
     return m_origin->canOpenApp(uri);
 }
