@@ -1117,9 +1117,12 @@ Segment* Spanner::endSegment() const
     if (!endSeg && !endTick.isZero()) {
         Measure* measure = mmRest ? score()->tick2measureMM(endTick) : score()->tick2measure(endTick);
         if (measure) {
+            // No anchor when the end staff does not exist (any more): fall back to the segment at the tick
             TimeTickAnchor* anchor = EditTimeTickAnchors::createTimeTickAnchor(measure, endTick - measure->tick(), track2staff(trackIdx));
-            EditTimeTickAnchors::updateLayout(measure);
-            return anchor->segment();
+            if (anchor) {
+                EditTimeTickAnchors::updateLayout(measure);
+                return anchor->segment();
+            }
         }
     }
 
