@@ -169,18 +169,9 @@ jobs:
         key: ${{runner.os}}-${{runner.arch}}-ccache-
         restore-keys: ${{runner.os}}-${{runner.arch}}-ccache-
     - name: Setup ccache
-      # Optional (the build uses it if present). brew has hung for hours on the Intel runner: give up after a while
-      timeout-minutes: 12
-      continue-on-error: true
-      env:
-        HOMEBREW_NO_AUTO_UPDATE: 1
-        HOMEBREW_NO_INSTALL_CLEANUP: 1
-        HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
-      run: |
-        brew install ccache || true
-        if command -v ccache >/dev/null; then
-          bash ./buildscripts/ci/tools/setup_ccache_config.sh
-        fi
+      # Not installed: on the Intel runner "brew install ccache" hung for hours, and when stopped it left cmake
+      # unlinked. The build uses ccache only if present.
+      run: echo "ccache skipped on macOS"
 
     - name: Install Qt
       # uses: jurplel/install-qt-action@v4
