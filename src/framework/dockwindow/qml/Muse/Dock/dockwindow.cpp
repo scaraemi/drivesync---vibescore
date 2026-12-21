@@ -180,6 +180,9 @@ void DockWindow::onQuit()
         return;
     }
 
+    // Saved with the docks the user had, not with focus mode's empty layout
+    setFocusMode(false);
+
     m_reloadCurrentPageAllowed = false;
 
     uiConfiguration()->setPageState(m_currentPage->objectName(), windowState());
@@ -224,6 +227,8 @@ void DockWindow::init()
     });
 
     workspaceManager()->currentWorkspaceAboutToBeChanged().onNotify(this, [this]() {
+        setFocusMode(false);
+
         if (const DockPageView* page = currentPage()) {
             savePageState(page->objectName());
         }
@@ -242,6 +247,9 @@ void DockWindow::loadPage(const QString& uri, const QVariantMap& params)
     }
 
     const bool isFirstOpening = (m_currentPage == nullptr);
+
+    // Focus mode belongs to the page that is left
+    setFocusMode(false);
 
     if (!isFirstOpening) {
         const QString pageName = m_currentPage->objectName();
@@ -322,6 +330,72 @@ void DockWindow::toggleDockFloating(const QString& dockName)
     }
 }
 
+bool DockWindow::isFocusMode() const
+{
+    return m_focusMode;
+}
+
+void DockWindow::setFocusMode(bool on)
+{
+    if (on == m_focusMode) {
+        return;
+    }
+
+    if (on) {
+        if (!m_currentPage || !m_currentPage->centralDock()) {
+            return;
+        }
+
+        TRACEFUNC;
+
+        //! Everything but the score: the page's toolbars, panels and status bar, and the window's
+        //! own toolbars (Home / Score / Publish)
+        QList<DockBase*> docks = m_currentPage->allDocks();
+        for (DockToolBarView* toolBar : m_toolBars.list()) {
+            docks << toolBar;
+        }
+
+        m_docksClosedByFocusMode.clear();
+        for (DockBase* dock : docks) {
+            if (!dock || dock == m_currentPage->centralDock() || !dock->isOpen()) {
+                continue;
+            }
+
+            m_docksClosedByFocusMode << QPointer<DockBase>(dock);
+            dock->close();
+        }
+    } else {
+        TRACEFUNC;
+
+        for (const QPointer<DockBase>& dock : std::as_const(m_docksClosedByFocusMode)) {
+            if (!dock) {
+                continue;
+            }
+
+            if (m_currentPage && m_currentPage->dockByName(dock->objectName()) == dock) {
+                // As the View menu does it (a panel may go back as a tab)
+                m_currentPage->setDockOpen(dock->objectName(), true);
+            } else {
+                dock->open();
+            }
+        }
+
+        m_docksClosedByFocusMode.clear();
+    }
+
+    m_focusMode = on;
+
+    notifyAboutDocksOpenStatus();
+
+    emit isFocusModeChanged();
+    m_focusModeChanged.notify();
+}
+
+muse::async::Notification DockWindow::focusModeChanged() const
+{
+    return m_focusModeChanged;
+}
+
 DockPageView* DockWindow::currentPage() const
 {
     return m_currentPage;
@@ -335,6 +409,8 @@ QQuickItem& DockWindow::asItem() const
 void DockWindow::restoreDefaultLayout()
 {
     TRACEFUNC;
+
+    setFocusMode(false);
 
     //! HACK: notify about upcoming change of current URI
     //! so that all subscribers of this channel finish their work.
@@ -705,6 +781,8 @@ void DockWindow::reloadCurrentPage()
     if (!m_reloadCurrentPageAllowed) {
         return;
     }
+
+    setFocusMode(false);
 
     TRACEFUNC;
 

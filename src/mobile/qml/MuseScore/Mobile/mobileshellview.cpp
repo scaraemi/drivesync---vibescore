@@ -20,6 +20,12 @@
 
 #include <QTimer>
 
+#ifdef Q_OS_ANDROID
+#include <QJniEnvironment>
+#include <QJniObject>
+#include <QtCore/qnativeinterface.h>
+#endif
+
 #include "engraving/dom/textbase.h"
 #include "ui/qml/Muse/Ui/navigationcontrol.h"
 
@@ -241,6 +247,11 @@ void MobileShellView::loadPage(const QString& uri, const QVariantMap& params)
         pausePlayback();
     }
 
+    // Focus mode is for the score page only
+    if (uri != m_currentPageUri) {
+        setFocusMode(false);
+    }
+
     m_currentPageUri = uri;
     m_currentPageParams = params;
     emit currentPageChanged();
@@ -354,6 +365,44 @@ void MobileShellView::restoreDefaultLayout()
     }
 
     notifyAboutDocksChanged(changed);
+}
+
+bool MobileShellView::isFocusMode() const
+{
+    return m_focusMode;
+}
+
+void MobileShellView::setFocusMode(bool on)
+{
+    if (on == m_focusMode) {
+        return;
+    }
+
+    if (on && !isNotationPage(m_currentPageUri)) {
+        return;
+    }
+
+    m_focusMode = on;
+
+#ifdef Q_OS_ANDROID
+    // Only the system bars are hidden, not Qt's full screen state of the window (see VibeScoreImmersive.java)
+    const QJniObject context = QNativeInterface::QAndroidApplication::context();
+    QJniObject::callStaticMethod<void>("io/github/m1omg/vibescore/VibeScoreImmersive", "setImmersive",
+                                       "(Landroid/content/Context;Z)V",
+                                       context.object(), static_cast<jboolean>(on));
+    QJniEnvironment env;
+    if (env.checkAndClearExceptions()) {
+        LOGE() << "Failed to " << (on ? "hide" : "show") << " the system bars";
+    }
+#endif
+
+    emit isFocusModeChanged();
+    m_focusModeChanged.notify();
+}
+
+muse::async::Notification MobileShellView::focusModeChanged() const
+{
+    return m_focusModeChanged;
 }
 
 void MobileShellView::notifyAboutDocksChanged(const QStringList& changed)

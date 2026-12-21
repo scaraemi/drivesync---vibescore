@@ -37,6 +37,7 @@ using namespace muse::actions;
 using namespace muse::dock;
 
 static const ActionCode FULL_SCREEN_CODE("fullscreen");
+static const ActionCode FOCUS_MODE_CODE("toggle-focus-mode");
 static const ActionCode TOGGLE_NAVIGATOR_ACTION_CODE("toggle-navigator");
 static const ActionCode TOGGLE_BRAILLE_ACTION_CODE("toggle-braille-panel");
 static const ActionCode TOGGLE_PERCUSSION_PANEL_ACTION_CODE("toggle-percussion-panel");
@@ -58,6 +59,13 @@ const UiActionList ApplicationUiActions::m_actions = {
              mu::context::CTX_ANY,
              TranslatableString("action", "&Full screen"),
              TranslatableString("action", "Full screen"),
+             Checkable::Yes
+             ),
+    UiAction(FOCUS_MODE_CODE,
+             mu::context::UiCtxProjectOpened,
+             mu::context::CTX_ANY,
+             TranslatableString("action", "F&ocus mode"),
+             TranslatableString("action", "Focus mode: only the score, full screen"),
              Checkable::Yes
              ),
     UiAction("about-musescore",
@@ -306,6 +314,12 @@ void ApplicationUiActions::init()
 
     dockWindowProvider()->windowChanged().onNotify(this, [this]() {
         listenOpenedDocksChanged(dockWindowProvider()->window());
+
+        if (IDockWindow* window = dockWindowProvider()->window()) {
+            window->focusModeChanged().onNotify(this, [this]() {
+                m_actionCheckedChanged.send({ FOCUS_MODE_CODE });
+            });
+        }
     });
 
     notationSceneConfiguration()->useNewPercussionPanelChanged().onNotify(this, [this]() {
@@ -354,6 +368,11 @@ bool ApplicationUiActions::actionChecked(const UiAction& act) const
 {
     if (act.code == FULL_SCREEN_CODE) {
         return mainWindow()->isFullScreen();
+    }
+
+    if (act.code == FOCUS_MODE_CODE) {
+        const IDockWindow* window = dockWindowProvider() ? dockWindowProvider()->window() : nullptr;
+        return window && window->isFocusMode();
     }
 
     QMap<ActionCode, DockName> toggleDockActions = ApplicationUiActions::toggleDockActions();

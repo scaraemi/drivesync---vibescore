@@ -65,6 +65,10 @@ class MobileShellView : public QQuickItem, public muse::dock::IDockWindow, publi
     Q_PROPERTY(bool isEditingText READ isEditingText NOTIFY editedTextChanged)
     Q_PROPERTY(int editedTextKind READ editedTextKind NOTIFY editedTextChanged)
 
+    //! Focus mode (View menu, the button of the score page's top bar): the score page shows only the score,
+    //! and Android's system bars are hidden. The panels that were open come back when it ends.
+    Q_PROPERTY(bool focusMode READ isFocusMode WRITE setFocusMode NOTIFY isFocusModeChanged)
+
     QML_ELEMENT
 
     muse::ContextInject<muse::dock::IDockWindowProvider> dockWindowProvider = { this };
@@ -138,6 +142,10 @@ public:
 
     Q_INVOKABLE void restoreDefaultLayout() override;
 
+    bool isFocusMode() const override;
+    Q_INVOKABLE void setFocusMode(bool on) override;
+    muse::async::Notification focusModeChanged() const override;
+
 signals:
     void currentPageChanged();
     void openDocksChanged();
@@ -146,6 +154,7 @@ signals:
     void isPlayingChanged();
     void isPlayAllowedChanged();
     void editedTextChanged();
+    void isFocusModeChanged();
 
     //! A page is shown, the first one or another one
     void pageLoaded();
@@ -177,5 +186,7 @@ private:
     bool m_isEditingText = false;
     EditedTextKind m_editedTextKind = OtherText;
     muse::async::Channel<QStringList> m_docksOpenStatusChanged;
+    bool m_focusMode = false;
+    muse::async::Notification m_focusModeChanged;
 };
 }

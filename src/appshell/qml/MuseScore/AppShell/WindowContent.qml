@@ -54,6 +54,32 @@ DockWindow {
         }
     }
 
+    // Focus mode (View menu, Shift+F11): the only control left on the screen is the one to leave it
+
+    FlatButton {
+        id: exitFocusModeButton
+
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.topMargin: 8
+        anchors.rightMargin: 24
+        z: 1000
+
+        visible: root.focusMode
+        // Discreet over the score until the pointer comes near
+        opacity: mouseArea.containsMouse ? 1.0 : 0.35
+
+        icon: IconCode.APP_UNMAXIMIZE
+        text: qsTrc("appshell", "Exit focus mode")
+        orientation: Qt.Horizontal
+        toolTipTitle: qsTrc("appshell", "Exit focus mode")
+        toolTipShortcut: "Shift+F11"
+
+        onClicked: {
+            root.focusMode = false
+        }
+    }
+
     NavigationSection {
         id: topToolbarKeyNavSec
         name: "TopTool"
