@@ -1,14 +1,11 @@
 {
-  "fill" : {
-    "automatic-gradient" : "srgb:0.00000,0.00000,0.46275,1.00000"
-  },
   "groups" : [
     {
       "layers" : [
         {
           "hidden" : false,
-          "image-name" : "1x1 Colour.svg",
-          "name" : "1x1 Colour"
+          "image-name" : "Photo.png",
+          "name" : "Photo"
         }
       ],
       "shadow" : {
@@ -16,7 +13,7 @@
         "opacity" : 0.5
       },
       "translucency" : {
-        "enabled" : true,
+        "enabled" : false,
         "value" : 0.5
       }
     }
