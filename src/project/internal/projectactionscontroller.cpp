@@ -1658,7 +1658,11 @@ void ProjectActionsController::showErrCorruptedScoreCannotBeSaved(const SaveLoca
                         : muse::trc("project", "Your score cannot be uploaded to the cloud");
 
     IInteractive::Text text;
+#ifdef VS_BRAND_NAME
+    text.text = muse::trc("project", "This score is corrupted.");
+#else
     text.text = muse::trc("project", "This score is corrupted. You can get help for this issue on MuseScore.org.");
+#endif
     text.detailedText = errorText;
 
     IInteractive::ButtonData getHelpBtn(IInteractive::Button::CustomButton, muse::trc("project", "Get help"));
@@ -1846,7 +1850,9 @@ void ProjectActionsController::warnProjectCriticallyCorrupted(const String& proj
 {
     std::string title = muse::mtrc("project", "File “%1” is corrupted and cannot be opened").arg(projectName).toStdString();
     IInteractive::Text text;
+#ifndef VS_BRAND_NAME
     text.text = muse::trc("project", "Get help for this issue on MuseScore.org.");
+#endif
     text.detailedText = errorText;
 
     IInteractive::ButtonData getHelpBtn(IInteractive::Button::CustomButton, muse::trc("project", "Get help"), true /*accent*/);

@@ -1,4 +1,4 @@
-# Builds VibeScore for Android and MuseScore Studio for Windows and macOS, all with the Drive tab, and publishes
+# Builds the app (Deriva, see buildscripts/cmake/DriveBranding.cmake) for Android, Windows and macOS, with the Drive tab, and publishes
 # them as a GitHub release (tag drive-<date>-<commit>). Started by "Drive: sync with VibeScore" or by hand.
 #
 # Updates:
@@ -63,14 +63,14 @@ jobs:
         run: |
           TAG="drive-$(date -u +%Y%m%d-%H%M)-${GITHUB_SHA::7}"
           mkdir release
-          find artifacts -name '*.apk' -exec cp {} release/VibeScore-Drive-android-arm64.apk \;
-          find artifacts -name '*-symbols.so.xz' -exec cp {} release/VibeScore-Drive-android-arm64-symbols.so.xz \;
-          find artifacts -name '*.msi' -exec cp {} release/MuseScore-Drive-windows-x64.msi \;
+          find artifacts -name '*.apk' -exec cp {} release/Deriva-android-arm64.apk \;
+          find artifacts -name '*-symbols.so.xz' -exec cp {} release/Deriva-android-arm64-symbols.so.xz \;
+          find artifacts -name '*.msi' -exec cp {} release/Deriva-windows-x64.msi \;
           find artifacts -name 'Drive-symbols-windows-x64.7z' -exec cp {} release/ \;
-          find artifacts -name 'MuseScore-*.dmg' -exec cp {} release/MuseScore-Drive-macos.dmg \;
-          if [ ! -f release/MuseScore-Drive-windows-x64.msi ]; then
+          find artifacts -name 'MuseScore-*.dmg' -exec cp {} release/Deriva-macos.dmg \;
+          if [ ! -f release/Deriva-windows-x64.msi ]; then
             # No installer: the archive (unpack it and start bin\MuseScore4.exe)
-            find artifacts -name 'MuseScore-*.7z' -exec cp {} release/MuseScore-Drive-windows-x64.7z \;
+            find artifacts -name 'MuseScore-*.7z' -exec cp {} release/Deriva-windows-x64.7z \;
           fi
           ls -la release
           if [ -z "$(ls release)" ]; then
@@ -80,7 +80,7 @@ jobs:
           (cd release && sha256sum -- * > SHA256SUMS.txt)
 
           cat > notes.md <<EOF
-          VibeScore (Android) and MuseScore Studio (Windows, macOS) with the Google Drive tab.
+          Deriva per Android, Windows e macOS, con la scheda Google Drive.
 
           macOS: apri il .dmg e trascina l'app in Applicazioni. Non è firmata da Apple, quindi al primo avvio viene
           bloccata: Impostazioni di Sistema > Privacy e sicurezza, in fondo alla pagina > Apri comunque (macOS 12 e

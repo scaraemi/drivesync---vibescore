@@ -336,7 +336,7 @@ void DawBridgeService::push()
     if (!midi.isEmpty()) {
         send('M', midi);
     } else {
-        send('E', QStringLiteral("MuseScore non ha potuto esportare il MIDI della partitura").toUtf8());
+        send('E', QStringLiteral("L’editor di partiture non ha potuto esportare il MIDI della partitura").toUtf8());
     }
 }
 

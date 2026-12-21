@@ -6,6 +6,7 @@
 
 #include "log.h"
 #include "translation.h"
+#include "app_config.h"
 #include "stringutils.h"
 
 using namespace mu::playback;
@@ -77,10 +78,13 @@ void OutputResourceItem::requestAvailableResources()
                                     /*isFilterCategory*/ true);
         }
 
+#ifdef MUE_BUILD_MUSESOUNDS_MODULE
+        // A page of MuseHub
         result << buildSeparator();
         QVariantMap getMore = buildExternalLinkMenuItem(GET_MORE_EFFECTS, muse::qtrc("playback", "Get more effects"));
         getMore["alwaysAppend"] = true; // Always add this to the end of our lists, ignoring filters
         result << getMore;
+#endif
 
         emit availableResourceListResolved(result);
     })

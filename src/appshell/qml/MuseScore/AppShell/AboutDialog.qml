@@ -177,8 +177,9 @@ StyledDialogView {
 
                     if (aboutModel.isRebranded()) {
                         //: %1 is the name of the app (a fork of MuseScore Studio)
+                        // The app this one is built from (its name, not the name of this app)
                         copyright += "<br>" + qsTrc("appshell/about", "Changes for mobile systems and the web © 2026 %1 contributors.")
-                                     .arg(aboutModel.appName())
+                                     .arg("VibeScore")
                     }
 
                     return copyright

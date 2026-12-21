@@ -25,9 +25,9 @@ Tutto si trova nell'ultima [release](https://github.com/scaraemi/drivesync---vib
 
 | File | Per |
 |---|---|
-| `VibeScore-Drive-android-arm64.apk` | Android 9 o successivo. Va aperto sul telefono, consentendo l'installazione di app da quella sorgente |
-| `MuseScore-Drive-windows-x64.msi` | Windows 10/11 a 64 bit. Se compare SmartScreen: *Ulteriori informazioni → Esegui comunque* (il pacchetto non è firmato) |
-| `MuseScore-Drive-macos.dmg` | macOS (Intel e Apple Silicon). L'app non è firmata da Apple: al primo avvio macOS la blocca, vedi [Aprire l'app su macOS](#aprire-lapp-su-macos) |
+| `Deriva-android-arm64.apk` | Android 9 o successivo. Va aperto sul telefono, consentendo l'installazione di app da quella sorgente |
+| `Deriva-windows-x64.msi` | Windows 10/11 a 64 bit. Se compare SmartScreen: *Ulteriori informazioni → Esegui comunque* (il pacchetto non è firmato) |
+| `Deriva-macos.dmg` | macOS (Intel e Apple Silicon). L'app non è firmata da Apple: al primo avvio macOS la blocca, vedi [Aprire l'app su macOS](#aprire-lapp-su-macos) |
 | `*symbols*`, `SHA256SUMS.txt` | Servono solo a leggere i rapporti di crash e a verificare i download |
 
 ### Aprire l'app su macOS
