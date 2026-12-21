@@ -50,11 +50,13 @@ using namespace muse;
 using namespace muse::ui;
 using namespace muse::async;
 
-static const Settings::Key UI_THEMES_KEY("ui", "ui/application/themes");
-static const Settings::Key UI_CURRENT_THEME_CODE_KEY("ui", "ui/application/currentThemeCode");
+// Drive builds: own keys for the theme and the font, so that colours and fonts chosen in MuseScore Studio
+// (same settings folder) do not cover the Drive style
+static const Settings::Key UI_THEMES_KEY("ui", "ui/application/driveThemes");
+static const Settings::Key UI_CURRENT_THEME_CODE_KEY("ui", "ui/application/driveCurrentThemeCode");
 static const Settings::Key UI_CUSTOM_COLORS_KEY("ui", "ui/application/customColors");
 static const Settings::Key UI_FOLLOW_SYSTEM_THEME_KEY("ui", "ui/application/followSystemTheme");
-static const Settings::Key UI_FONT_FAMILY_KEY("ui", "ui/theme/fontFamily");
+static const Settings::Key UI_FONT_FAMILY_KEY("ui", "ui/theme/driveFontFamily");
 static const Settings::Key UI_FONT_SIZE_KEY("ui", "ui/theme/fontSize");
 static const Settings::Key UI_ICONS_FONT_FAMILY_KEY("ui", "ui/theme/iconsFontFamily");
 static const Settings::Key UI_MUSICAL_FONT_FAMILY_KEY("ui", "ui/theme/musicalFontFamily");
@@ -655,9 +657,10 @@ Notification UiConfiguration::musicalTextFontChanged() const
 
 std::string UiConfiguration::defaultFontFamily() const
 {
-    // Drive builds: Space Grotesk (SIL Open Font License, data/SpaceGrotesk-OFL.txt), included in the app
-    static const QString DRIVE_FONT_FAMILY = "Space Grotesk";
-    static const bool driveFontLoaded = QFontDatabase::addApplicationFont(":/ui/data/SpaceGrotesk.ttf") != -1;
+    // Drive builds: JetBrains Mono for the text, Space Grotesk for the titles, both under the
+    // SIL Open Font License (data/*-OFL.txt) and included in the app (see ThemeApi::setupUiFonts)
+    static const QString DRIVE_FONT_FAMILY = "JetBrains Mono";
+    static const bool driveFontLoaded = QFontDatabase::addApplicationFont(":/ui/data/JetBrainsMono.ttf") != -1;
     if (driveFontLoaded && QFontDatabase::hasFamily(DRIVE_FONT_FAMILY)) {
         return DRIVE_FONT_FAMILY.toStdString();
     }

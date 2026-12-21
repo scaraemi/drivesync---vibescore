@@ -182,6 +182,7 @@ qt_add_resources(muse_ui "muse_ui_resources"
     FILES
         "data/MusescoreIcon.ttf"
         "data/SpaceGrotesk.ttf"
+        "data/JetBrainsMono.ttf"
 )
 
 if (MUSE_QT_SUPPORT)

@@ -71,12 +71,15 @@ RadioDelegate {
     background: Rectangle {
         id: backgroundRect
         anchors.fill: parent
+        anchors.topMargin: root.isVertical ? 6 : 0
+        anchors.bottomMargin: root.isVertical ? 6 : 0
 
         color: ui.theme.backgroundPrimaryColor
         opacity: ui.theme.buttonOpacityNormal
+        radius: 6
 
         border.color: navCtrl.highlight ? ui.theme.fontPrimaryColor : ui.theme.strokeColor
-        border.width: navCtrl.highlight ? ui.theme.navCtrlBorderWidth : ui.theme.borderWidth
+        border.width: navCtrl.highlight ? ui.theme.navCtrlBorderWidth : 0
 
         Rectangle {
             id: line
@@ -197,20 +200,17 @@ RadioDelegate {
             name: "SELECTED"
             when: root.checked
 
+            // Drive builds: the selected tab is filled with the accent colour, its text in the background colour
             PropertyChanges {
                 target: backgroundRect
-                color: Utils.colorWithAlpha(ui.theme.accentColor, 0.1)
+                color: ui.theme.accentColor
                 opacity: 1.0
-            }
-
-            PropertyChanges {
-                target: line
-                visible: true
             }
 
             PropertyChanges {
                 target: textLabel
                 font: root.selectedStateFont
+                color: ui.theme.backgroundPrimaryColor
             }
         }
     ]
