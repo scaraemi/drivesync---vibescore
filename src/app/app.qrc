@@ -5,6 +5,8 @@
         <file>configs/learn.cfg</file>
         <file>configs/light.cfg</file>
         <file>configs/dark.cfg</file>
+        <file>configs/drive/light.cfg</file>
+        <file>configs/drive/dark.cfg</file>
         <file>configs/high_contrast_black.cfg</file>
         <file>configs/high_contrast_white.cfg</file>
         <file>configs/shortcuts.cfg</file>

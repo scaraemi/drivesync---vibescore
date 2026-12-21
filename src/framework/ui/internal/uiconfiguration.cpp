@@ -29,6 +29,7 @@
 #include "settings.h"
 #include "themeconverter.h"
 
+#include <QFile>
 #include <QFontDatabase>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -91,7 +92,8 @@ void UiConfiguration::init()
 {
     m_config = ConfigReader::read(":/configs/ui.cfg");
 
-    settings()->setDefaultValue(UI_CURRENT_THEME_CODE_KEY, Val(LIGHT_THEME_CODE));
+    // Drive builds: the dark theme ("Notte elettrica", see configs/drive/dark.cfg) unless the user chose another
+    settings()->setDefaultValue(UI_CURRENT_THEME_CODE_KEY, Val(DARK_THEME_CODE));
     settings()->setDefaultValue(UI_CUSTOM_COLORS_KEY, Val(readLegacyCustomColors()));
     settings()->setDefaultValue(UI_FOLLOW_SYSTEM_THEME_KEY, Val(false));
     settings()->setDefaultValue(UI_FONT_FAMILY_KEY, Val(defaultFontFamily()));
@@ -300,7 +302,13 @@ ThemeInfo UiConfiguration::makeStandardTheme(const ThemeCode& codeKey) const
     if (muse::BaseApplication::appUnstable() && io::FileInfo::exists(themeFilePath)) {
         m_themeWatcher.startWatching(themeFilePath.toStdString());
     } else {
-        themeFilePath = ":/configs/" + codeKey + ".cfg";
+        // Drive builds: their own colors ("Notte elettrica") where configs/drive has the theme
+        const QString driveThemeFilePath = QString(":/configs/drive/%1.cfg").arg(QString::fromStdString(codeKey));
+        if (QFile::exists(driveThemeFilePath)) {
+            themeFilePath = driveThemeFilePath;
+        } else {
+            themeFilePath = ":/configs/" + codeKey + ".cfg";
+        }
     }
 
     Config config = ConfigReader::read(themeFilePath);
@@ -415,9 +423,9 @@ QStringList UiConfiguration::possibleAccentColors() const
         "#EDB17A",
         "#E0CC87",
         "#8BC9C5",
-        "#70AFEA",
+        "#6FD3EC", // Drive builds: cyan and magenta ("Notte elettrica") in place of blue and pink
         "#A09EEF",
-        "#DBA0C7"
+        "#F06BA8"
     };
 
     static const QStringList darkAccentColors {
@@ -425,9 +433,9 @@ QStringList UiConfiguration::possibleAccentColors() const
         "#E1720B",
         "#AC8C1A",
         "#27A341",
-        "#2093FE",
+        "#3DE0FF", // Drive builds: cyan and magenta ("Notte elettrica") in place of blue and pink
         "#926BFF",
-        "#E454C4"
+        "#FF3D8B"
     };
 
     if (isDarkMode()) {
@@ -647,6 +655,13 @@ Notification UiConfiguration::musicalTextFontChanged() const
 
 std::string UiConfiguration::defaultFontFamily() const
 {
+    // Drive builds: Space Grotesk (SIL Open Font License, data/SpaceGrotesk-OFL.txt), included in the app
+    static const QString DRIVE_FONT_FAMILY = "Space Grotesk";
+    static const bool driveFontLoaded = QFontDatabase::addApplicationFont(":/ui/data/SpaceGrotesk.ttf") != -1;
+    if (driveFontLoaded && QFontDatabase::hasFamily(DRIVE_FONT_FAMILY)) {
+        return DRIVE_FONT_FAMILY.toStdString();
+    }
+
 #ifdef Q_OS_WIN
     static const QString defaultWinFamily = "Segoe UI";
 

@@ -69,6 +69,7 @@ All fonts are inside the app.
 | [GNU FreeSerif, FreeSans](https://www.gnu.org/software/freefont/) | 0412.2263 – 0412.2268 | GPL-3.0-or-later WITH Font-exception-2.0 | in the fonts |
 | MScore (based on Emmentaler and Parnassus) | 2.003 | GPL-3.0-or-later, with a font exception | in the font |
 | MScore Text, MScoreBC, MScoreTabulature | | OFL-1.1 | in the fonts |
+| [Space Grotesk](https://github.com/floriankarsten/space-grotesk) (interface font of the Drive builds) | | OFL-1.1 | `src/framework/ui/data/SpaceGrotesk-OFL.txt` |
 | [SMuFL](https://github.com/w3c/smufl) metadata (glyph names, classes, ranges) | | W3C Community Group | `fonts/smufl/README.md` |
 
 ## Other data
