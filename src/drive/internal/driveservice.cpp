@@ -385,7 +385,7 @@ void DriveService::allowHeldDeletions()
     const QString text = muse::qtrc("drive", "These files were deleted on the other side, and the sync would delete them "
                                               "here too:")
                          + QStringLiteral("\n\n") + shown.join('\n') + QStringLiteral("\n\n")
-                         + muse::qtrc("drive", "Deleted files go to Drive's trash, or to the .drivesync/trash folder on "
+                         + muse::qtrc("drive", "Deleted files go to Drive’s trash, or to the .drivesync/trash folder on "
                                                "this device. If this is not what you expect, keep them and check the "
                                                "Drive folder first.");
     interactive()->question(muse::trc("drive", "Delete these files?"), IInteractive::Text(text.toStdString()), { keep, del },
