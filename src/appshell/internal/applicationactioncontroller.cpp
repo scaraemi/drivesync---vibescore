@@ -21,6 +21,8 @@
  */
 #include "applicationactioncontroller.h"
 
+#include "dockwindow/idockwindow.h"
+
 #include <QApplication>
 #include <QCloseEvent>
 #include <QDragEnterEvent>
