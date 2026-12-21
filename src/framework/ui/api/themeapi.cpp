@@ -24,6 +24,7 @@
 
 #include <QAbstractItemView>
 #include <QApplication>
+#include <QFontDatabase>
 #include <QGroupBox>
 #include <QMenu>
 #include <QPalette>
@@ -411,12 +412,19 @@ void ThemeApi::setupUiFonts()
         { &m_titleBoldFont, { QFont::DemiBold, FontSizeType::TITLE } },
     };
 
+    // Drive builds: with the default font (JetBrains Mono), the titles are in Space Grotesk
+    static const QString DRIVE_HEADER_FONT_FAMILY = "Space Grotesk";
+    static const bool driveHeaderFontLoaded = QFontDatabase::addApplicationFont(":/ui/data/SpaceGrotesk.ttf") != -1;
+    const std::string family = configuration()->fontFamily();
+    const bool driveHeaders = family == configuration()->defaultFontFamily() && driveHeaderFontLoaded
+                              && QFontDatabase::hasFamily(DRIVE_HEADER_FONT_FAMILY);
+
     for (const auto& [font, fontConfig] : fonts) {
-        std::string family = configuration()->fontFamily();
         int size = configuration()->fontSize(fontConfig.sizeType);
+        const bool isHeader = fontConfig.sizeType == FontSizeType::HEADER || fontConfig.sizeType == FontSizeType::TITLE;
 
         font->setPixelSize(size);
-        font->setFamily(QString::fromStdString(family));
+        font->setFamily(driveHeaders && isHeader ? DRIVE_HEADER_FONT_FAMILY : QString::fromStdString(family));
         font->setWeight(fontConfig.weight);
     }
 
