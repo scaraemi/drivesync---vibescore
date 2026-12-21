@@ -121,6 +121,13 @@ if(BUILD_CONFIGURATION STREQUAL "APP-MOBILE")
 endif()
 
 ###########################################
+# CONFIGURE: Drive builds (own name, no services of Muse Group)
+###########################################
+if(BUILD_CONFIGURATION STREQUAL "APP" OR BUILD_CONFIGURATION STREQUAL "APP-PORTABLE" OR BUILD_CONFIGURATION STREQUAL "APP-MOBILE")
+    include(DriveBranding)
+endif()
+
+###########################################
 # CONFIGURE: Web App
 ###########################################
 if(BUILD_CONFIGURATION STREQUAL "APP-WEB")

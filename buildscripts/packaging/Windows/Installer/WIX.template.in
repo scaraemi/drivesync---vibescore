@@ -50,8 +50,8 @@
         <WixVariable Id="WixUIDialogBmp" Value="$(var.CPACK_WIX_UI_DIALOG)" />
         <?endif?>
 
-        <Property Id='ARPHELPLINK'>https://musescore.org</Property>
-        <Property Id='ARPURLINFOABOUT'>https://musescore.org</Property>
+        <Property Id='ARPHELPLINK'>$(var.APP_HOMEPAGE_URL)</Property>
+        <Property Id='ARPURLINFOABOUT'>$(var.APP_HOMEPAGE_URL)</Property>
         <!-- Properties from CMake -->
         <?include "properties.wxi"?>
 
@@ -153,7 +153,7 @@
             <!-- Instead of using WiX's/MSI's ProgId functionality, we use the registry directly for more control -->
             <!-- MSCZ -->
             <RegistryKey Root="$(var.RegistryRoot)" Key="SOFTWARE\Classes\MuseScore.mscz.$(var.ProgIdSuffix)">
-                <RegistryValue Value="MuseScore File" Type="string" />
+                <RegistryValue Value="$(var.MUSE_APP_TITLE) File" Type="string" />
                 <RegistryValue Key="DefaultIcon" Value="[INSTALL_ROOT]bin\$(var.ExeName),1" Type="string" />
                 <RegistryValue Key="shell\open\command" Value="&quot;[INSTALL_ROOT]bin\$(var.ExeName)&quot; &quot;%1&quot;" Type="string" />
             </RegistryKey>
@@ -170,7 +170,7 @@
 
             <!-- MSCX -->
             <RegistryKey Root="$(var.RegistryRoot)" Key="SOFTWARE\Classes\MuseScore.mscx.$(var.ProgIdSuffix)">
-                <RegistryValue Value="MuseScore Uncompressed File" Type="string" />
+                <RegistryValue Value="$(var.MUSE_APP_TITLE) Uncompressed File" Type="string" />
                 <RegistryValue Key="DefaultIcon" Value="[INSTALL_ROOT]bin\$(var.ExeName),2" Type="string" />
                 <RegistryValue Key="shell\open\command" Value="&quot;[INSTALL_ROOT]bin\$(var.ExeName)&quot; &quot;%1&quot;" Type="string" />
             </RegistryKey>
@@ -187,7 +187,7 @@
 
             <!-- MSCS -->
             <RegistryKey Root="$(var.RegistryRoot)" Key="SOFTWARE\Classes\MuseScore.mscs.$(var.ProgIdSuffix)">
-                <RegistryValue Value="MuseScore Uncompressed File" Type="string" />
+                <RegistryValue Value="$(var.MUSE_APP_TITLE) Uncompressed File" Type="string" />
                 <RegistryValue Key="DefaultIcon" Value="[INSTALL_ROOT]bin\$(var.ExeName),1" Type="string" />
                 <RegistryValue Key="shell\open\command" Value="&quot;[INSTALL_ROOT]bin\$(var.ExeName)&quot; &quot;%1&quot;" Type="string" />
             </RegistryKey>
@@ -204,7 +204,7 @@
 
             <!-- MSCZ~ -->
             <RegistryKey Root="$(var.RegistryRoot)" Key="SOFTWARE\Classes\MuseScore.mscz~.$(var.ProgIdSuffix)">
-                <RegistryValue Value="MuseScore Backup File" Type="string" />
+                <RegistryValue Value="$(var.MUSE_APP_TITLE) Backup File" Type="string" />
                 <RegistryValue Key="DefaultIcon" Value="[INSTALL_ROOT]bin\$(var.ExeName),1" Type="string" />
                 <RegistryValue Key="shell\open\command" Value="&quot;[INSTALL_ROOT]bin\$(var.ExeName)&quot; &quot;%1&quot;" Type="string" />
             </RegistryKey>

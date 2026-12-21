@@ -28,6 +28,7 @@
 #include "log.h"
 #include "stringutils.h"
 #include "translation.h"
+#include "app_config.h"
 #include "types/string.h"
 
 #include "audio/common/soundfonttypes.h"
@@ -113,10 +114,13 @@ void InputResourceItem::requestAvailableResources()
             result << buildSoundFontsMenuItem(sfResourcesSearch->second);
         }
 
+#ifdef MUE_BUILD_MUSESOUNDS_MODULE
+        // A page of MuseHub
         result << buildSeparator();
         QVariantMap getMore =  buildExternalLinkMenuItem(GET_MORE_SOUNDS_ID, muse::qtrc("playback", "Get more sounds"));
         getMore["alwaysAppend"] = true; // Always add this to the end of our lists, ignoring filters
         result << getMore;
+#endif
 
         emit availableResourceListResolved(result);
     })

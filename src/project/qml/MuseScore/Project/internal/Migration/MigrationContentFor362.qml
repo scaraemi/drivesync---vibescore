@@ -96,6 +96,8 @@ ColumnLayout {
 
     FlatButton {
         id: watchVideo
+        // A video on the YouTube channel of MuseScore
+        visible: false
 
         text: qsTrc("project/migration", "Watch video about changes")
 

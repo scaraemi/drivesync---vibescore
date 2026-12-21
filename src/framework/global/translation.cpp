@@ -23,6 +23,7 @@
 
 #ifndef NO_QT_SUPPORT
 #include <QCoreApplication>
+#include <QRegularExpression>
 #include <QString>
 #endif
 
@@ -36,16 +37,19 @@
 using namespace muse;
 
 #ifndef NO_QT_SUPPORT
-//! Texts call the app "MuseScore Studio"; apps built from this code under another name
-//! (MUSE_APP_TITLE, e.g. VibeScore) show their own name instead
+//! Texts call the app "MuseScore Studio" (or "MuseScore", e.g. "MuseScore files"); apps built from this code
+//! under another name (MUSE_APP_TITLE, e.g. VibeScore) show their own name instead, in every language.
+//! "MuseScore Limited" (copyright) is kept.
 static QString withAppTitle(QString text)
 {
 #ifdef MUSE_APP_TITLE
     static const QString DEFAULT_APP_TITLE = QStringLiteral("MuseScore Studio");
     static const QString APP_TITLE = QStringLiteral(MUSE_APP_TITLE);
+    static const QRegularExpression SHORT_APP_TITLE(QStringLiteral("\\bMuseScore\\b(?! Limited)(?!\\.(?:com|org))"));
 
-    if (APP_TITLE != DEFAULT_APP_TITLE && text.contains(DEFAULT_APP_TITLE)) {
+    if (APP_TITLE != DEFAULT_APP_TITLE && text.contains(u"MuseScore")) {
         text.replace(DEFAULT_APP_TITLE, APP_TITLE);
+        text.replace(SHORT_APP_TITLE, APP_TITLE);
     }
 #endif
 

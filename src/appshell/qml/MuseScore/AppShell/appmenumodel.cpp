@@ -24,6 +24,7 @@
 #include "types/translatablestring.h"
 
 #include "muse_framework_config.h"
+#include "app_config.h"
 
 #ifdef MUSE_MODULE_WORKSPACE
 #include "workspace/qml/Muse/Workspace/workspacesmenumodel.h"
@@ -497,7 +498,10 @@ MenuItem* AppMenuModel::makeHelpMenu(bool addDiagnosticsSubMenu)
         helpItems << makeSeparator();
     }
 
+#ifndef VS_BRAND_NAME
+    // The handbook is on MuseScore.org; apps with another name do not send people there
     helpItems << makeMenuItem("online-handbook");
+#endif
     helpItems << makeMenuItem("ask-help");
     helpItems << makeSeparator();
 
@@ -509,7 +513,10 @@ MenuItem* AppMenuModel::makeHelpMenu(bool addDiagnosticsSubMenu)
     helpItems << makeMenuItem("about-musescore", MenuItemRole::AboutRole);
     helpItems << makeMenuItem("about-qt", MenuItemRole::AboutQtRole);
     helpItems << makeMenuItem("about-musicxml");
+#ifndef VS_BRAND_NAME
+    // A page of MuseScore.org
     helpItems << makeMenuItem("accessibility-statement");
+#endif
     helpItems << makeSeparator();
 
 #if defined(Q_OS_WIN) || defined(Q_OS_MACOS)

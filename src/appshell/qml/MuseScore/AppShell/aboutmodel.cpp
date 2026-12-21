@@ -138,7 +138,7 @@ QString AboutModel::basedOnNotice() const
     //: %1 is the name of the app, %2 the name and version of the app it is based on (e.g. "MuseScore Studio 4.7.5")
     return muse::qtrc("appshell/about", "%1 is based on %2. It is an independent project, "
                                         "not affiliated with or endorsed by Muse Group or MuseScore Limited.")
-           .arg(QString(VS_BRAND_NAME), QStringLiteral("MuseScore Studio ") + application()->version().toString());
+           .arg(QString(VS_BRAND_NAME), QStringLiteral("VibeScore (MuseScore Studio %1)").arg(application()->version().toString().toQString()));
 #else
     return QString();
 #endif

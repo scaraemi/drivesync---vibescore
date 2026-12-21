@@ -23,6 +23,7 @@
 
 #include "translation.h"
 #include "app_config.h"
+#include "muse_framework_config.h"
 #include "global/async/async.h"
 
 using namespace muse;
@@ -38,7 +39,10 @@ FirstLaunchSetupModel::FirstLaunchSetupModel(QObject* parent)
         // Presents the Muse Sounds libraries
         Page { "PlaybackPage.qml", "musescore://notation" },
 #endif
+#ifdef MUSE_MODULE_LEARN
+        // Presents the Learn page (tutorials of MuseScore) and the privacy policy of MuseScore
         Page { "TutorialsPage.qml", "musescore://home?section=learn" }
+#endif
     };
 }
 

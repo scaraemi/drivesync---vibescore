@@ -172,6 +172,10 @@ async::Notification AppShellConfiguration::startupScorePathChanged() const
 
 std::string AppShellConfiguration::handbookUrl() const
 {
+#ifdef VS_BRAND_SOURCE_URL
+    // The handbook is on MuseScore.org; F1 opens the page of this app instead
+    return VS_BRAND_SOURCE_URL;
+#else
     std::string utm = utmParameters(UTM_MEDIUM_MENU);
     std::string languageCode = currentLanguageCode();
 
@@ -182,6 +186,7 @@ std::string AppShellConfiguration::handbookUrl() const
     };
 
     return MUSESCORE_ONLINE_HANDBOOK_URL + "?" + params.join("&").toStdString();
+#endif
 }
 
 std::string AppShellConfiguration::askForHelpUrl() const

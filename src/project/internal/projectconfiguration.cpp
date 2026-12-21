@@ -27,6 +27,7 @@
 #include <QJsonArray>
 
 #include "settings.h"
+#include "app_config.h"
 
 #include "engraving/infrastructure/mscio.h"
 #include "project/internal/notationproject.h"
@@ -681,6 +682,10 @@ void ProjectConfiguration::setShouldDestinationFolderBeOpenedOnExport(bool shoul
 
 QUrl ProjectConfiguration::supportForumUrl() const
 {
+#ifdef VS_BRAND_SUPPORT_URL
+    // Apps with another name do not send people to the MuseScore forums
+    return QUrl(QStringLiteral(VS_BRAND_SUPPORT_URL));
+#else
     if (languagesService()->currentLanguage().code.startsWith("en")) {
         // The English support forum
         return QUrl("https://musescore.org/forum/6");
@@ -689,6 +694,7 @@ QUrl ProjectConfiguration::supportForumUrl() const
     // The general forum page, where the support forum is linked at the top
     // (except in English; there you have the Announcements forum)
     return QUrl("https://musescore.org/forum");
+#endif
 }
 
 QUrl ProjectConfiguration::dotComBugReportUrl() const
