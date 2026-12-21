@@ -337,6 +337,7 @@ MenuItem* AppMenuModel::makeViewMenu()
 #if !defined(Q_OS_MAC) && !defined(Q_OS_ANDROID)
         makeMenuItem("fullscreen"),
 #endif
+        makeMenuItem("toggle-focus-mode"),
         makeMenuItem("toggle-palettes"),
         makeMenuItem("masterpalette"),
         makeMenuItem("toggle-instruments"),

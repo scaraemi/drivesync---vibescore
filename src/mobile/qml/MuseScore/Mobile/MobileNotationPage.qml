@@ -51,6 +51,11 @@ Item {
 
     property var notationView: null
 
+    //! Focus mode: only the score (and the text bar while text is written), with two small buttons over it:
+    //! play/pause and the one to leave focus mode. The Back key leaves it too. Android's system bars are hidden
+    //! (see MobileShellView::setFocusMode).
+    readonly property bool focusMode: root.shell ? root.shell.focusMode : false
+
     //! While text on the score is edited: the bar over the keyboard
     readonly property bool isEditingText: root.shell ? root.shell.isEditingText : false
 
@@ -166,6 +171,11 @@ Item {
             return true
         }
 
+        if (root.focusMode) {
+            root.shell.focusMode = false
+            return true
+        }
+
         return false
     }
 
@@ -231,7 +241,8 @@ Item {
         anchors.leftMargin: root.SafeArea.margins.left
         anchors.rightMargin: root.SafeArea.margins.right
 
-        height: root.topBarHeight
+        height: visible ? root.topBarHeight : 0
+        visible: !root.focusMode
 
         color: ui.theme.backgroundSecondaryColor
 
@@ -335,6 +346,24 @@ Item {
             }
 
             FlatButton {
+                id: focusModeButton
+
+                anchors.verticalCenter: parent.verticalCenter
+
+                icon: IconCode.APP_MAXIMIZE
+                transparent: true
+                toolTipTitle: qsTrc("appshell", "Focus mode")
+                toolTipDescription: qsTrc("appshell", "Only the score, full screen")
+
+                navigation.panel: topBarNavPanel
+                navigation.column: 9
+
+                onClicked: {
+                    root.shell.focusMode = true
+                }
+            }
+
+            FlatButton {
                 id: panelsButton
 
                 anchors.verticalCenter: parent.verticalCenter
@@ -416,7 +445,7 @@ Item {
         anchors.right: parent.right
 
         height: visible ? root.noteInputBarHeight : 0
-        visible: root.isOpen(pageModel.noteInputBarName())
+        visible: root.isOpen(pageModel.noteInputBarName()) && !root.focusMode
 
         color: ui.theme.backgroundPrimaryColor
 
@@ -473,7 +502,7 @@ Item {
 
             width: root.isCompact ? parent.width : (root.isPhone ? 360 : 320)
             height: root.isCompact ? parent.height * 0.6 : parent.height
-            visible: isOpen
+            visible: isOpen && !root.focusMode
             z: root.isPhone ? 2 : 0
 
             panels: root.sidePanels
@@ -538,6 +567,8 @@ Item {
             anchors.bottom: notationView.bottom
             anchors.margins: 12
 
+            visible: !root.focusMode
+
             // Side by side when the score has little height (phones in landscape)
             columns: notationView.height < 360 ? 2 : 1
             spacing: 8
@@ -582,6 +613,54 @@ Item {
             }
         }
 
+        // Focus mode: play/pause and the way out, small and see-through over the score
+
+        Row {
+            id: focusModeControls
+
+            anchors.top: notationView.top
+            anchors.right: notationView.right
+            anchors.topMargin: 8
+            anchors.rightMargin: 8 + root.SafeArea.margins.right
+
+            visible: root.focusMode
+            opacity: 0.6
+            spacing: 8
+            z: 4
+
+            FlatButton {
+                width: 48
+                height: 48
+
+                enabled: root.shell.isPlayAllowed
+
+                icon: root.shell.isPlaying ? IconCode.PAUSE : IconCode.PLAY
+                toolTipTitle: root.shell.isPlaying ? qsTrc("action", "Pause") : qsTrc("action", "Play")
+
+                navigation.panel: touchModifiersNavPanel
+                navigation.row: 10
+
+                onClicked: {
+                    root.shell.dispatch("play")
+                }
+            }
+
+            FlatButton {
+                width: 48
+                height: 48
+
+                icon: IconCode.APP_UNMAXIMIZE
+                toolTipTitle: qsTrc("appshell", "Exit focus mode")
+
+                navigation.panel: touchModifiersNavPanel
+                navigation.row: 11
+
+                onClicked: {
+                    root.shell.focusMode = false
+                }
+            }
+        }
+
         Item {
             id: drumsetPanelContainer
 
@@ -590,7 +669,7 @@ Item {
             anchors.bottom: bottomSheet.visible ? bottomSheet.top : parent.bottom
 
             height: visible ? 64 : 0
-            visible: root.isOpen(pageModel.drumsetPanelName())
+            visible: root.isOpen(pageModel.drumsetPanelName()) && !root.focusMode
 
             DrumsetPanel {
                 anchors.fill: parent
@@ -608,7 +687,7 @@ Item {
 
             readonly property real defaultHeight: root.isPhone ? parent.height * 0.6 : 320
             height: Math.min(preferredHeight > 0 ? preferredHeight : defaultHeight, parent.height)
-            visible: isOpen
+            visible: isOpen && !root.focusMode
             z: 3
 
             panels: root.bottomPanels
@@ -646,7 +725,7 @@ Item {
         anchors.bottom: parent.bottom
 
         height: visible ? 36 : 0
-        visible: root.isOpen(pageModel.statusBarName()) && !root.isEditingText
+        visible: root.isOpen(pageModel.statusBarName()) && !root.isEditingText && !root.focusMode
 
         color: ui.theme.backgroundSecondaryColor
 

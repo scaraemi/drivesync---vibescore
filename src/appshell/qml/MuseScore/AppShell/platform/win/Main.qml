@@ -55,7 +55,9 @@ AppWindow {
         anchors.left: parent.left
         anchors.right: parent.right
 
-        height: 32
+        // Focus mode: no menu bar, the score fills the screen
+        visible: !window.focusMode
+        height: visible ? 32 : 0
         title: root.title
 
         windowVisibility: root.visibility

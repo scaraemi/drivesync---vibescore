@@ -34,6 +34,9 @@ AppWindow {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
+
+        // Focus mode: no menu bar, the score fills the screen
+        visible: !window.focusMode
     }
 
     Loader {
@@ -56,7 +59,7 @@ AppWindow {
     WindowContent {
         id: window
 
-        anchors.top: appMenuBar.bottom
+        anchors.top: window.focusMode ? parent.top : appMenuBar.bottom
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom

@@ -26,6 +26,7 @@
 #include <QString>
 
 #include "async/channel.h"
+#include "async/notification.h"
 
 class QPoint;
 
@@ -49,6 +50,12 @@ public:
     virtual QQuickItem& asItem() const = 0;
 
     virtual void restoreDefaultLayout() = 0;
+
+    //! Focus mode: only the score is shown (no panels, toolbars, menu or status bar), full screen.
+    //! Leaving it brings back what was shown before.
+    virtual bool isFocusMode() const { return false; }
+    virtual void setFocusMode(bool /*on*/) {}
+    virtual async::Notification focusModeChanged() const { return async::Notification(); }
 };
 }
 

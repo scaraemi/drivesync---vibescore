@@ -63,6 +63,15 @@ void ApplicationActionController::init()
     });
 
     dispatcher()->reg(this, "fullscreen", this, &ApplicationActionController::toggleFullScreen);
+    dispatcher()->reg(this, "toggle-focus-mode", this, &ApplicationActionController::toggleFocusMode);
+
+    dockWindowProvider()->windowChanged().onNotify(this, [this]() {
+        if (muse::dock::IDockWindow* window = dockWindowProvider()->window()) {
+            window->focusModeChanged().onNotify(this, [this]() {
+                onFocusModeChanged();
+            });
+        }
+    });
 
     dispatcher()->reg(this, "about-musescore", this, &ApplicationActionController::openAboutDialog);
     dispatcher()->reg(this, "about-qt", this, &ApplicationActionController::openAboutQtDialog);
@@ -291,6 +300,35 @@ void ApplicationActionController::restart()
 void ApplicationActionController::toggleFullScreen()
 {
     mainWindow()->toggleFullScreen();
+}
+
+void ApplicationActionController::toggleFocusMode()
+{
+    muse::dock::IDockWindow* window = dockWindowProvider()->window();
+    if (window) {
+        window->setFocusMode(!window->isFocusMode());
+    }
+}
+
+void ApplicationActionController::onFocusModeChanged()
+{
+#ifndef MUSE_CONFIGURATION_IS_MOBILE
+    // Mobile: the score page hides the system bars itself (the window's full screen state is not changed there)
+    const muse::dock::IDockWindow* window = dockWindowProvider()->window();
+    const bool focusMode = window && window->isFocusMode();
+
+    if (focusMode) {
+        if (!mainWindow()->isFullScreen()) {
+            mainWindow()->toggleFullScreen();
+            m_fullScreenByFocusMode = true;
+        }
+    } else {
+        if (m_fullScreenByFocusMode && mainWindow()->isFullScreen()) {
+            mainWindow()->toggleFullScreen();
+        }
+        m_fullScreenByFocusMode = false;
+    }
+#endif
 }
 
 void ApplicationActionController::openAboutDialog()

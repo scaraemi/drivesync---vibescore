@@ -42,6 +42,7 @@
 #include "extensions/iextensioninstaller.h"
 #include "context/iglobalcontext.h"
 #include "context/iuicontextresolver.h"
+#include "dockwindow/idockwindowprovider.h"
 
 class QDragEnterEvent;
 class QDragMoveEvent;
@@ -66,6 +67,7 @@ class ApplicationActionController : public QObject, public muse::Contextable, pu
     muse::ContextInject<muse::extensions::IExtensionInstaller> extensionInstaller = { this };
     muse::ContextInject<context::IGlobalContext> globalContext = { this };
     muse::ContextInject<context::IUiContextResolver> uiContextResolver = { this };
+    muse::ContextInject<muse::dock::IDockWindowProvider> dockWindowProvider = { this };
 
 public:
     ApplicationActionController(const muse::modularity::ContextPtr& iocCtx)
@@ -101,6 +103,8 @@ private:
     void restart();
 
     void toggleFullScreen();
+    void toggleFocusMode();
+    void onFocusModeChanged();
     void openAboutDialog();
     void openAboutQtDialog();
     void openAboutMusicXMLDialog();
@@ -123,6 +127,9 @@ private:
     void doGlobalCancel();
 
     bool m_quiting = false;
+
+    //! Focus mode made the window full screen (and ends that when it ends)
+    bool m_fullScreenByFocusMode = false;
 
     muse::async::Channel<muse::actions::ActionCodeList> m_actionsReceiveAvailableChanged;
 };

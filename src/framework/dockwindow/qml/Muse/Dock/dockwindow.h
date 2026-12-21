@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include <QPointer>
 #include <QQuickItem>
 #include <qqmlintegration.h>
 
@@ -60,6 +61,8 @@ class DockWindow : public QQuickItem, public IDockWindow, public muse::Contextab
 
     Q_PROPERTY(QQuickWindow * window READ windowProperty NOTIFY windowPropertyChanged)
 
+    Q_PROPERTY(bool focusMode READ isFocusMode WRITE setFocusMode NOTIFY isFocusModeChanged)
+
     QML_ELEMENT
 
     GlobalInject<ui::IUiConfiguration> uiConfiguration;
@@ -96,10 +99,15 @@ public:
 
     void restoreDefaultLayout() override;
 
+    bool isFocusMode() const override;
+    Q_INVOKABLE void setFocusMode(bool on) override;
+    async::Notification focusModeChanged() const override;
+
 signals:
     void pageLoaded();
     void currentPageUriChanged(const QString& uri);
     void windowPropertyChanged(QQuickWindow* window);
+    void isFocusModeChanged();
 
 private slots:
     void onQuit();
@@ -152,6 +160,11 @@ private:
 
     class UniqueConnectionHolder;
     QHash<DockPageView*, UniqueConnectionHolder*> m_pageConnections;
+
+    //! Focus mode: the docks it closed, opened again when it ends
+    bool m_focusMode = false;
+    QList<QPointer<DockBase> > m_docksClosedByFocusMode;
+    async::Notification m_focusModeChanged;
 
     bool m_hasGeometryBeenRestored = false;
     bool m_reloadCurrentPageAllowed = false;

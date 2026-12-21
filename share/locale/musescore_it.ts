@@ -5376,6 +5376,14 @@ seguite da trattini</translation>
 <context>
     <name>action</name>
     <message>
+        <source>F&amp;ocus mode</source>
+        <translation>Modalità &amp;focus</translation>
+    </message>
+    <message>
+        <source>Focus mode: only the score, full screen</source>
+        <translation>Modalità focus: solo la partitura, a schermo intero</translation>
+    </message>
+    <message>
         <location filename="../../src/appshell/internal/applicationuiactions.cpp" line="48"/>
         <location filename="../../src/appshell/internal/applicationuiactions.cpp" line="49"/>
         <source>Quit</source>
@@ -9758,6 +9766,18 @@ seguite da trattini</translation>
 </context>
 <context>
     <name>appshell</name>
+    <message>
+        <source>Exit focus mode</source>
+        <translation>Esci dalla modalità focus</translation>
+    </message>
+    <message>
+        <source>Focus mode</source>
+        <translation>Modalità focus</translation>
+    </message>
+    <message>
+        <source>Only the score, full screen</source>
+        <translation>Solo la partitura, a schermo intero</translation>
+    </message>
     <message>
         <location filename="../../src/appshell/qml/MuseScore/AppShell/HomePage/HomeMenu.qml" line="56"/>
         <source>Home menu</source>
