@@ -35242,6 +35242,10 @@ fallita: %2</translation>
         <translation>Questa partitura è corrotta. È possibile ottenere assistenza per questo problema su MuseScore.org.</translation>
     </message>
     <message>
+        <source>This score is corrupted.</source>
+        <translation>Questa partitura è corrotta.</translation>
+    </message>
+    <message>
         <location filename="../../src/project/internal/projectactionscontroller.cpp" line="1651"/>
         <location filename="../../src/project/internal/projectactionscontroller.cpp" line="1839"/>
         <source>Get help</source>
