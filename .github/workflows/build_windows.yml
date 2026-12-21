@@ -233,7 +233,8 @@ jobs:
         # The app's crash reports give module + offset: with the .pdb they give the functions
         PDB=$(find build.release -name 'MuseScore*.pdb' -print -quit)
         if [ -z "$PDB" ]; then echo "No .pdb"; exit 0; fi
-        EXE=$(find build.install -name "$(basename "$PDB" .pdb).exe" -print -quit)
+        # Without the installer step (e.g. pull requests) there is no build.install: the .pdb alone then
+        EXE=$( [ -d build.install ] && find build.install -name "$(basename "$PDB" .pdb).exe" -print -quit || true)
         7z a -mx=7 build.artifacts/Drive-symbols-windows-x64.7z "$PDB" $EXE
         ls -la build.artifacts
 
