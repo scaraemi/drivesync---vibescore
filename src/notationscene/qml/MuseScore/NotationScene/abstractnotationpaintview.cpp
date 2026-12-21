@@ -890,18 +890,23 @@ void AbstractNotationPaintView::paint(QPainter* qp)
     muse::draw::Painter mup(qp, objectName().toStdString());
     muse::draw::Painter* painter = &mup;
 
-    paintBackground(rect, painter);
+    // The background is painted in the view's transform, the score in its own (set below)
+    paintBackground(rect, painter, qp->worldTransform());
 
     if (!isInited()) {
         return;
     }
 
+    const QTransform viewTransform = qp->worldTransform();
     const Transform worldTransform = m_matrix * guiScalingCompensation();
     painter->setWorldTransform(worldTransform);
     m_paintedTransform = Transform::toQTransform(worldTransform);
 
+    // The part of the score to paint: the same that paintBackground() leaves to the pages
+    const RectF frameRect = RectF::fromQRectF((viewTransform * m_paintedTransform.inverted()).mapRect(rect.toQRectF()));
+
     bool isPrinting = publishMode() || m_inputController->readonly();
-    notation()->painting()->paintView(painter, toLogical(rect), isPrinting);
+    notation()->painting()->paintView(painter, frameRect, isPrinting);
 
     const ui::UiContext& uiCtx = uiContextResolver()->currentUiContext();
     const bool isOnNotationPage = uiCtx == ui::UiCtxProjectOpened || uiCtx == ui::UiCtxProjectFocused;
@@ -990,7 +995,7 @@ void AbstractNotationPaintView::onNotationSetup()
     });
 }
 
-void AbstractNotationPaintView::paintBackground(const RectF& rect, muse::draw::Painter* painter)
+void AbstractNotationPaintView::paintBackground(const RectF& rect, muse::draw::Painter* painter, const QTransform& viewTransform)
 {
     TRACEFUNC;
 
@@ -1001,9 +1006,11 @@ void AbstractNotationPaintView::paintBackground(const RectF& rect, muse::draw::P
     // view: the background is painted only around them (filling the view is a large part of painting it)
     QRegion region(rect.toQRectF().toAlignedRect());
     if (isInited() && notationElements()) {
-        const Transform toView = m_matrix * guiScalingCompensation();
+        // The score is painted with its own transform, which replaces the view's (it already has the screen scaling,
+        // see guiScalingCompensation): the pages are found where they are painted, in the view's coordinates
+        const QTransform toView = Transform::toQTransform(m_matrix * guiScalingCompensation()) * viewTransform.inverted();
         for (const Page* page : notationElements()->pages()) {
-            const RectF pageRect = toView.map(page->ldata()->bbox().translated(page->pos()));
+            const QRectF pageRect = toView.mapRect(page->ldata()->bbox().translated(page->pos()).toQRectF());
             // The whole pixels inside the page, with one to spare: its edges are anti-aliased over the background
             const QRect inside(QPoint(static_cast<int>(std::ceil(pageRect.left())) + 1, static_cast<int>(std::ceil(pageRect.top())) + 1),
                                QPoint(static_cast<int>(std::floor(pageRect.right())) - 2,

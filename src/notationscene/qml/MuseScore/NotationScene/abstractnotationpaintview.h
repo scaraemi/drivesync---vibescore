@@ -297,7 +297,7 @@ private:
     const Page* pageByPoint(const muse::PointF& point) const;
     muse::PointF alignToCurrentPageBorder(const muse::RectF& showRect, const muse::PointF& pos) const;
 
-    void paintBackground(const muse::RectF& rect, muse::draw::Painter* painter);
+    void paintBackground(const muse::RectF& rect, muse::draw::Painter* painter, const QTransform& viewTransform);
 
     muse::PointF canvasCenter() const;
     std::pair<qreal, qreal> constraintCanvas(qreal dx, qreal dy) const;
