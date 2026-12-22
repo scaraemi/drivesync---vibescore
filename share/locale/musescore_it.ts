@@ -5384,6 +5384,14 @@ seguite da trattini</translation>
         <translation>Modalità focus: solo la partitura, a schermo intero</translation>
     </message>
     <message>
+        <source>Focus mode keeps the &amp;panels</source>
+        <translation>Modalità focus con i &amp;pannelli</translation>
+    </message>
+    <message>
+        <source>Focus mode: keep palettes, properties and the other panels</source>
+        <translation>Modalità focus: tieni tavolozze, proprietà e gli altri pannelli</translation>
+    </message>
+    <message>
         <location filename="../../src/appshell/internal/applicationuiactions.cpp" line="48"/>
         <location filename="../../src/appshell/internal/applicationuiactions.cpp" line="49"/>
         <source>Quit</source>

@@ -361,6 +361,10 @@ void DockWindow::setFocusMode(bool on)
                 continue;
             }
 
+            if (m_focusModeKeepsPanels && dock->type() == DockType::Panel) {
+                continue;
+            }
+
             m_docksClosedByFocusMode << QPointer<DockBase>(dock);
             dock->close();
         }
@@ -394,6 +398,57 @@ void DockWindow::setFocusMode(bool on)
 muse::async::Notification DockWindow::focusModeChanged() const
 {
     return m_focusModeChanged;
+}
+
+bool DockWindow::focusModeKeepsPanels() const
+{
+    return m_focusModeKeepsPanels;
+}
+
+void DockWindow::setFocusModeKeepsPanels(bool keep)
+{
+    if (keep == m_focusModeKeepsPanels) {
+        return;
+    }
+
+    m_focusModeKeepsPanels = keep;
+
+    if (!m_focusMode || !m_currentPage) {
+        return;
+    }
+
+    //! In focus mode now: the panels come back, or go, without leaving it
+    if (keep) {
+        QList<QPointer<DockBase> > stillClosed;
+        for (const QPointer<DockBase>& dock : std::as_const(m_docksClosedByFocusMode)) {
+            if (!dock) {
+                continue;
+            }
+
+            if (dock->type() != DockType::Panel) {
+                stillClosed << dock;
+                continue;
+            }
+
+            if (m_currentPage->dockByName(dock->objectName()) == dock) {
+                m_currentPage->setDockOpen(dock->objectName(), true);
+            } else {
+                dock->open();
+            }
+        }
+        m_docksClosedByFocusMode = stillClosed;
+    } else {
+        for (DockBase* dock : m_currentPage->allDocks()) {
+            if (!dock || dock == m_currentPage->centralDock() || dock->type() != DockType::Panel || !dock->isOpen()) {
+                continue;
+            }
+
+            m_docksClosedByFocusMode << QPointer<DockBase>(dock);
+            dock->close();
+        }
+    }
+
+    notifyAboutDocksOpenStatus();
 }
 
 DockPageView* DockWindow::currentPage() const

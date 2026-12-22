@@ -104,6 +104,7 @@ private:
 
     void toggleFullScreen();
     void toggleFocusMode();
+    void toggleFocusModeKeepsPanels();
     void onFocusModeChanged();
     void openAboutDialog();
     void openAboutQtDialog();
