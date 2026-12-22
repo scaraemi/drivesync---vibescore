@@ -474,6 +474,11 @@ void DockWindow::restoreDefaultLayout()
 
     if (m_currentPage) {
         for (DockBase* dock : m_currentPage->allDocks()) {
+            // Drive builds: a panel left floating (maybe out of sight, on a screen that is gone) goes back in the window
+            if (dock->floating()) {
+                dock->setFloating(false);
+            }
+
             dock->resetToDefault();
         }
     }
