@@ -337,6 +337,12 @@ bool StateDragging::handleMouseButtonRelease(QPoint globalPos, int modifiers)
 {
     qCDebug(state) << "StateDragging: handleMouseButtonRelease";
 
+    if (!q->m_windowBeingDragged) {
+        // MuseScore Drive: the drag started without a window (see StateDragging::onEntry), nothing to move or drop
+        Q_EMIT q->dragCanceled();
+        return true;
+    }
+
     FloatingWindow *floatingWindow = q->m_windowBeingDragged->floatingWindow();
     if (!floatingWindow) {
         // It was deleted externally
@@ -367,6 +373,12 @@ bool StateDragging::handleMouseButtonRelease(QPoint globalPos, int modifiers)
 
 bool StateDragging::handleMouseMove(QPoint globalPos, int modifiers)
 {
+    if (!q->m_windowBeingDragged) {
+        // MuseScore Drive: the drag started without a window (see StateDragging::onEntry), nothing to move or drop
+        Q_EMIT q->dragCanceled();
+        return true;
+    }
+
     FloatingWindow *fw = q->m_windowBeingDragged->floatingWindow();
     if (!fw) {
         qCDebug(state) << "Canceling drag, window was deleted";
