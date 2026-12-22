@@ -569,11 +569,19 @@ QRect WindowView::viewGeometry() const
     return QRect(m_globalPos.toPoint(), contentItem()->size().toSize());
 }
 
-void WindowView::updateSize(const QSize& newSize)
+void WindowView::updateSize(const QSize& requestedSize)
 {
     if (!m_view) {
         // In-window hosts size themselves to their content
         return;
+    }
+
+    //! Drive builds: never larger than the screen. Between two screens with different scaling, a popup could grow
+    //! by the ratio of the two at every move (its content follows the window, the window its content) until the
+    //! graphics driver gave up (32768 x 32768 pixels) and the app crashed
+    QSize newSize = requestedSize;
+    if (const QScreen* screen = resolveScreen()) {
+        newSize = newSize.boundedTo(screen->availableGeometry().size());
     }
 
     if (m_resizable) {
