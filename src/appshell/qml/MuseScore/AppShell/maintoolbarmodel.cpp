@@ -22,6 +22,7 @@
 
 #include "maintoolbarmodel.h"
 
+#include "app_config.h"
 #include "translation.h"
 
 using namespace mu::appshell;
@@ -29,7 +30,9 @@ using namespace mu::appshell;
 static const QString HOME_PAGE("musescore://home");
 static const QString NOTATION_PAGE("musescore://notation");
 static const QString NOTATION_REVIEW_PAGE("musescore://notation/review");
+#ifndef VS_BRAND_NAME
 static const QString PUBLISH_PAGE("musescore://publish");
+#endif
 static const QString DEVTOOLS_PAGE("musescore://devtools");
 
 static const QString TITLE_KEY("title");
@@ -104,7 +107,10 @@ void MainToolBarModel::load()
     m_items.clear();
     m_items << buildItem(muse::qtrc("appshell", "Home"), HOME_PAGE, m_currentUri);
     m_items << buildItem(muse::qtrc("appshell", "Score"), NOTATION_PAGE, m_currentUri);
+    // Drive builds: no Publish page (printing and exporting stay in the File menu)
+#ifndef VS_BRAND_NAME
     m_items << buildItem(muse::qtrc("appshell", "Publish"), PUBLISH_PAGE, m_currentUri);
+#endif
 
     if (globalConfiguration()->devModeEnabled()) {
         m_items << buildItem(muse::qtrc("appshell", "DevTools"), DEVTOOLS_PAGE, m_currentUri);

@@ -38,6 +38,7 @@ using namespace muse::dock;
 
 static const ActionCode FULL_SCREEN_CODE("fullscreen");
 static const ActionCode FOCUS_MODE_CODE("toggle-focus-mode");
+static const ActionCode FOCUS_MODE_KEEP_PANELS_CODE("toggle-focus-mode-panels");
 static const ActionCode TOGGLE_NAVIGATOR_ACTION_CODE("toggle-navigator");
 static const ActionCode TOGGLE_BRAILLE_ACTION_CODE("toggle-braille-panel");
 static const ActionCode TOGGLE_PERCUSSION_PANEL_ACTION_CODE("toggle-percussion-panel");
@@ -66,6 +67,13 @@ const UiActionList ApplicationUiActions::m_actions = {
              mu::context::CTX_ANY,
              TranslatableString("action", "F&ocus mode"),
              TranslatableString("action", "Focus mode: only the score, full screen"),
+             Checkable::Yes
+             ),
+    UiAction(FOCUS_MODE_KEEP_PANELS_CODE,
+             mu::context::UiCtxAny,
+             mu::context::CTX_ANY,
+             TranslatableString("action", "Focus mode keeps the &panels"),
+             TranslatableString("action", "Focus mode: keep palettes, properties and the other panels"),
              Checkable::Yes
              ),
     UiAction("about-musescore",
@@ -317,7 +325,7 @@ void ApplicationUiActions::init()
 
         if (IDockWindow* window = dockWindowProvider()->window()) {
             window->focusModeChanged().onNotify(this, [this]() {
-                m_actionCheckedChanged.send({ FOCUS_MODE_CODE });
+                m_actionCheckedChanged.send({ FOCUS_MODE_CODE, FOCUS_MODE_KEEP_PANELS_CODE });
             });
         }
     });
@@ -373,6 +381,11 @@ bool ApplicationUiActions::actionChecked(const UiAction& act) const
     if (act.code == FOCUS_MODE_CODE) {
         const IDockWindow* window = dockWindowProvider() ? dockWindowProvider()->window() : nullptr;
         return window && window->isFocusMode();
+    }
+
+    if (act.code == FOCUS_MODE_KEEP_PANELS_CODE) {
+        const IDockWindow* window = dockWindowProvider() ? dockWindowProvider()->window() : nullptr;
+        return window && window->focusModeKeepsPanels();
     }
 
     QMap<ActionCode, DockName> toggleDockActions = ApplicationUiActions::toggleDockActions();

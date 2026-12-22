@@ -37,12 +37,16 @@
 #include "audio/common/soundfonttypes.h"
 
 #include "defer.h"
+#include "settings.h"
 #include "translation.h"
 #include "log.h"
 
 using namespace mu::appshell;
 using namespace muse;
 using namespace muse::actions;
+
+//! Drive builds: focus mode keeps the panels (View menu)
+static const muse::Settings::Key FOCUS_MODE_KEEPS_PANELS_KEY("appshell", "ui/application/focusModeKeepsPanels");
 
 void ApplicationActionController::preInit()
 {
@@ -66,9 +70,14 @@ void ApplicationActionController::init()
 
     dispatcher()->reg(this, "fullscreen", this, &ApplicationActionController::toggleFullScreen);
     dispatcher()->reg(this, "toggle-focus-mode", this, &ApplicationActionController::toggleFocusMode);
+    dispatcher()->reg(this, "toggle-focus-mode-panels", this, &ApplicationActionController::toggleFocusModeKeepsPanels);
+
+    muse::settings()->setDefaultValue(FOCUS_MODE_KEEPS_PANELS_KEY, muse::Val(false));
 
     dockWindowProvider()->windowChanged().onNotify(this, [this]() {
         if (muse::dock::IDockWindow* window = dockWindowProvider()->window()) {
+            window->setFocusModeKeepsPanels(muse::settings()->value(FOCUS_MODE_KEEPS_PANELS_KEY).toBool());
+
             window->focusModeChanged().onNotify(this, [this]() {
                 onFocusModeChanged();
             });
@@ -309,6 +318,16 @@ void ApplicationActionController::toggleFocusMode()
     muse::dock::IDockWindow* window = dockWindowProvider()->window();
     if (window) {
         window->setFocusMode(!window->isFocusMode());
+    }
+}
+
+void ApplicationActionController::toggleFocusModeKeepsPanels()
+{
+    const bool keep = !muse::settings()->value(FOCUS_MODE_KEEPS_PANELS_KEY).toBool();
+    muse::settings()->setSharedValue(FOCUS_MODE_KEEPS_PANELS_KEY, muse::Val(keep));
+
+    if (muse::dock::IDockWindow* window = dockWindowProvider()->window()) {
+        window->setFocusModeKeepsPanels(keep);
     }
 }
 

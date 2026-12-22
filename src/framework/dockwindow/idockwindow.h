@@ -56,6 +56,10 @@ public:
     virtual bool isFocusMode() const { return false; }
     virtual void setFocusMode(bool /*on*/) {}
     virtual async::Notification focusModeChanged() const { return async::Notification(); }
+
+    //! Focus mode keeps the panels (palettes, properties, layout...): they can still be moved, or floated
+    virtual bool focusModeKeepsPanels() const { return false; }
+    virtual void setFocusModeKeepsPanels(bool /*keep*/) {}
 };
 }
 

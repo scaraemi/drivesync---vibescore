@@ -339,6 +339,7 @@ MenuItem* AppMenuModel::makeViewMenu()
         makeMenuItem("fullscreen"),
 #endif
         makeMenuItem("toggle-focus-mode"),
+        makeMenuItem("toggle-focus-mode-panels"),
         makeMenuItem("toggle-palettes"),
         makeMenuItem("masterpalette"),
         makeMenuItem("toggle-instruments"),

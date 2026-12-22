@@ -102,6 +102,8 @@ public:
     bool isFocusMode() const override;
     Q_INVOKABLE void setFocusMode(bool on) override;
     async::Notification focusModeChanged() const override;
+    bool focusModeKeepsPanels() const override;
+    void setFocusModeKeepsPanels(bool keep) override;
 
 signals:
     void pageLoaded();
@@ -163,6 +165,7 @@ private:
 
     //! Focus mode: the docks it closed, opened again when it ends
     bool m_focusMode = false;
+    bool m_focusModeKeepsPanels = false;
     QList<QPointer<DockBase> > m_docksClosedByFocusMode;
     async::Notification m_focusModeChanged;
 
