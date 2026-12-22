@@ -5460,12 +5460,12 @@ seguite da trattini</translation>
     <message>
         <location filename="../../src/appshell/internal/applicationuiactions.cpp" line="105"/>
         <source>Restore the &amp;default layout</source>
-        <translation>Ripristina impaginazione &amp;predefinita</translation>
+        <translation>Ripristina la &amp;disposizione predefinita dei pannelli</translation>
     </message>
     <message>
         <location filename="../../src/appshell/internal/applicationuiactions.cpp" line="106"/>
         <source>Restore the default layout</source>
-        <translation>Ripristina impaginazione predefinita</translation>
+        <translation>Ripristina la disposizione predefinita dei pannelli</translation>
     </message>
     <message>
         <location filename="../../src/appshell/internal/applicationuiactions.cpp" line="113"/>
