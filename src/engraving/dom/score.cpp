@@ -1277,6 +1277,33 @@ bool Score::getPosition(Position* pos, const PointF& p, voice_idx_t voice) const
     if (segment == 0) {
         return false;
     }
+
+    const MeasureBase* blockStart = system->first();
+    if (system->isFreeBlock() && blockStart->freeBlockDataMeasure()->freeBlockTime() && measure->width() > 0.0) {
+        // The position is the time, in steps of a 32nd
+        const Segment* first = measure->first(SegmentType::ChordRest);
+        const double timeWidth = first ? measure->width() - first->x() : 0.0;
+        if (timeWidth > 0.0) {
+            const Fraction step(1, 32);
+            const int steps = std::max((measure->ticks() / step).numerator() / std::max((measure->ticks() / step).denominator(), 1), 1);
+            const int n = std::clamp(int(std::lround((pppp.x() - first->x()) / timeWidth * steps)), 0, steps - 1);
+            const Fraction rtick = step * n;
+
+            // The last segment that is not after it
+            Segment* before = nullptr;
+            for (Segment* s = measure->first(SegmentType::ChordRest); s && s->rtick() <= rtick; s = s->next(SegmentType::ChordRest)) {
+                before = s;
+            }
+            const EngravingItem* item = before ? before->element(track + (voice == muse::nidx ? 0 : voice)) : nullptr;
+            const bool inTuplet = item && item->isChordRest() && toChordRest(item)->tuplet();
+            if (before && !inTuplet) {
+                segment = before;
+                pos->segment = before;
+                pos->freeTick = measure->tick() + rtick;
+                x = first->x() + timeWidth * n / steps;
+            }
+        }
+    }
     //
     // TODO: restrict to reasonable values (pitch 0-127)
     //

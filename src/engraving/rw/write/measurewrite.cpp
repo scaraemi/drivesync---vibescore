@@ -72,6 +72,8 @@ void MeasureWrite::writeMeasure(const Measure* measure, XmlWriter& xml, WriteCon
             // Already in mm: writeProperty would take the position for internal units
             xml.tagPoint("freeBlockPos", measure->freeBlockPos());
             TWrite::writeProperty(measure, xml, Pid::FREE_BLOCK_WIDTH);
+            TWrite::writeProperty(measure, xml, Pid::FREE_BLOCK_PARTS);
+            TWrite::writeProperty(measure, xml, Pid::FREE_BLOCK_TIME);
         }
     }
     MStaff* mstaff = measure->m_mstaves[staff];

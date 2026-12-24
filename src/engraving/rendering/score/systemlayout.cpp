@@ -426,6 +426,10 @@ System* SystemLayout::collectSystem(LayoutContext& ctx)
         HorizontalSpacing::justifySystem(system, curSysWidth, targetSystemWidth);
     }
 
+    if (freeBlock && system->first()->freeBlockDataMeasure()->freeBlockTime()) {
+        HorizontalSpacing::spaceByTime(system, targetSystemWidth);
+    }
+
     clearBigTimeSigNotShown(system, ctx);
 
     // LAYOUT MEASURES
@@ -696,6 +700,11 @@ void SystemLayout::hideEmptyStaves(System* system, LayoutContext& ctx, bool isFi
     const bool globalHideIfEmpty = ctx.conf().styleB(Sid::hideEmptyStaves)
                                    && !(isFirstSystem && ctx.conf().styleB(Sid::dontHideStavesInFirstSystem));
 
+    StringList blockParts;
+    if (system->isFreeBlock()) {
+        blockParts = system->first()->freeBlockDataMeasure()->freeBlockParts().split(u',', muse::SkipEmptyParts);
+    }
+
     bool hasSystemSpecificOverrides = false;
     bool hasHiddenStaves = false;
     bool systemIsEmpty = true;
@@ -710,6 +719,14 @@ void SystemLayout::hideEmptyStaves(System* system, LayoutContext& ctx, bool isFi
 
         if (!staff->show()) {
             ss->setShow(false);
+            continue;
+        }
+
+        if (!blockParts.empty()) {
+            // The user chose the instruments of this block
+            const bool showInBlock = muse::contains(blockParts, String::number(staff->part()->id().toUint64()));
+            ss->setShow(showInBlock);
+            systemIsEmpty = systemIsEmpty && !showInBlock;
             continue;
         }
 

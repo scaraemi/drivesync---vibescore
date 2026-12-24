@@ -241,8 +241,15 @@ public:
     void applySystemLock() override;
 
     void placeFreeBlock(const mu::engraving::System* system, const muse::PointF& pos, double width) override;
-    Fraction addFreeBlock(const muse::PointF& pos, double width, int measuresCount) override;
+    Fraction addFreeBlock(const mu::engraving::Page* page, const mu::engraving::FreeBlock& block, int measuresCount) override;
     void removeFreeBlock(const mu::engraving::System* system) override;
+    Fraction moveFreeBlockToPage(const mu::engraving::System* system, const mu::engraving::Page* page, const muse::PointF& pos) override;
+    Fraction duplicateFreeBlock(const mu::engraving::System* system, const muse::PointF& pos) override;
+    void setFreeBlockParts(const mu::engraving::System* system, const muse::String& parts) override;
+    void setFreeBlockTime(const mu::engraving::System* system, bool freeTime) override;
+    void addBlankPage(const mu::engraving::Page* after) override;
+    void removePage(const mu::engraving::Page* page) override;
+    void setPageObjects(const std::vector<mu::engraving::PageObject>& objects) override;
 
     void addRemoveSystemLocks(AddRemoveSystemLockType intervalType, int interval = 0) override;
     bool transpose(const TransposeOptions& options) override;

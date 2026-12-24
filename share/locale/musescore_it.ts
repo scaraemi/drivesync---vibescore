@@ -29038,6 +29038,126 @@ If the issue persists, follow the steps at the troubleshooting link below.</sour
         <source>Drag a staff to move it, its side handles to resize it, or draw a new one on blank paper</source>
         <translation>Trascina un pentagramma per spostarlo, le maniglie ai lati per allargarlo, oppure disegnane uno nuovo sul foglio vuoto</translation>
     </message>
+    <message>
+        <source>Free staff</source>
+        <translation>Pentagramma libero</translation>
+    </message>
+    <message>
+        <source>Select, move, or draw a staff on blank paper</source>
+        <translation>Seleziona, sposta o disegna un pentagramma sul foglio vuoto</translation>
+    </message>
+    <message>
+        <source>Staff without measures: the horizontal position is the time</source>
+        <translation>Pentagramma senza battute: la posizione orizzontale è il tempo</translation>
+    </message>
+    <message>
+        <source>Rectangle</source>
+        <translation>Rettangolo</translation>
+    </message>
+    <message>
+        <source>Ellipse</source>
+        <translation>Ellisse</translation>
+    </message>
+    <message>
+        <source>Arrow</source>
+        <translation>Freccia</translation>
+    </message>
+    <message>
+        <source>Freehand</source>
+        <translation>Mano libera</translation>
+    </message>
+    <message>
+        <source>Page</source>
+        <translation>Pagina</translation>
+    </message>
+    <message>
+        <source>Add a blank page after this one</source>
+        <translation>Aggiungi una pagina bianca dopo questa</translation>
+    </message>
+    <message>
+        <source>Remove this page and everything on it</source>
+        <translation>Rimuovi questa pagina e tutto quello che contiene</translation>
+    </message>
+    <message>
+        <source>Instruments</source>
+        <translation>Strumenti</translation>
+    </message>
+    <message>
+        <source>The instruments of this staff</source>
+        <translation>Gli strumenti di questo pentagramma</translation>
+    </message>
+    <message>
+        <source>Add or change instruments…</source>
+        <translation>Aggiungi o cambia strumenti…</translation>
+    </message>
+    <message>
+        <source>Without measures</source>
+        <translation>Senza battute</translation>
+    </message>
+    <message>
+        <source>Thin</source>
+        <translation>Sottile</translation>
+    </message>
+    <message>
+        <source>Medium</source>
+        <translation>Medio</translation>
+    </message>
+    <message>
+        <source>Thick</source>
+        <translation>Spesso</translation>
+    </message>
+    <message>
+        <source>Line width</source>
+        <translation>Spessore della linea</translation>
+    </message>
+    <message>
+        <source>Fill</source>
+        <translation>Riempimento</translation>
+    </message>
+    <message>
+        <source>No fill</source>
+        <translation>Nessun riempimento</translation>
+    </message>
+    <message>
+        <source>White</source>
+        <translation>Bianco</translation>
+    </message>
+    <message>
+        <source>Its colour, light</source>
+        <translation>Il suo colore, chiaro</translation>
+    </message>
+    <message>
+        <source>Its colour</source>
+        <translation>Il suo colore</translation>
+    </message>
+    <message>
+        <source>%1 pt</source>
+        <translation>%1 pt</translation>
+    </message>
+    <message>
+        <source>Font size</source>
+        <translation>Dimensione del carattere</translation>
+    </message>
+    <message>
+        <source>Bold</source>
+        <translation>Grassetto</translation>
+    </message>
+    <message>
+        <source>Italic</source>
+        <translation>Corsivo</translation>
+    </message>
+    <message>
+        <source>Behind the music</source>
+        <translation>Dietro la musica</translation>
+    </message>
+    <message>
+        <source>Duplicate (Ctrl+D)</source>
+        <translation>Duplica (Ctrl+D)</translation>
+    </message>
+    <message>
+        <source>Text on the page</source>
+        <translation>Testo sulla pagina</translation>
+    </message>
 </context>
 <context>
     <name>notation/add-remove-system-breaks</name>
@@ -39544,6 +39664,30 @@ fallita: %2</translation>
     <message>
         <source>Remove block</source>
         <translation>Rimuovi pentagramma</translation>
+    </message>
+    <message>
+        <source>Duplicate block</source>
+        <translation>Duplica pentagramma</translation>
+    </message>
+    <message>
+        <source>Instruments of the block</source>
+        <translation>Strumenti del pentagramma</translation>
+    </message>
+    <message>
+        <source>Block without measures</source>
+        <translation>Pentagramma senza battute</translation>
+    </message>
+    <message>
+        <source>Add page</source>
+        <translation>Aggiungi pagina</translation>
+    </message>
+    <message>
+        <source>Remove page</source>
+        <translation>Rimuovi pagina</translation>
+    </message>
+    <message>
+        <source>Edit texts and shapes</source>
+        <translation>Modifica testi e forme</translation>
     </message>
 </context>
 <context>

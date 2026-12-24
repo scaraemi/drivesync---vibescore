@@ -337,6 +337,11 @@ Ret Score::putNote(const PointF& pos, bool replace, bool insert)
         return make_ret(Ret::Code::UnknownError);
     }
 
+    if (p.freeTick >= p.segment->tick() && p.freeTick != p.segment->tick()) {
+        // A block without measures: the note begins where it was put
+        p.segment = p.segment->measure()->undoGetSegment(SegmentType::ChordRest, p.freeTick);
+    }
+
     Score* score = p.segment->score();
     // it is not safe to call Score::repitchNote() if p is on a TAB staff
     bool isTablature = staff(p.staffIdx)->isTabStaff(p.segment->tick());

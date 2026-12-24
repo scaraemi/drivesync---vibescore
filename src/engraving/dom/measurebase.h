@@ -204,6 +204,12 @@ public:
     void setFreeBlockPos(const PointF& p) { m_freeBlockPos = p; }
     double freeBlockWidth() const { return m_freeBlockWidth; }
     void setFreeBlockWidth(double w) { m_freeBlockWidth = w; }
+    //! The instruments shown in the block: ids of the parts, separated by commas. Empty: all
+    const String& freeBlockParts() const { return m_freeBlockParts; }
+    void setFreeBlockParts(const String& parts) { m_freeBlockParts = parts; }
+    //! Without measures: the horizontal position is the time
+    bool freeBlockTime() const { return m_freeBlockTime; }
+    void setFreeBlockTime(bool v) { m_freeBlockTime = v; }
 
     //! The measure that keeps the data (not this one, if this is a multimeasure rest)
     const MeasureBase* freeBlockDataMeasure() const;
@@ -227,6 +233,8 @@ private:
 
     PointF m_freeBlockPos;                // mm
     double m_freeBlockWidth = 0.0;        // mm
+    String m_freeBlockParts;
+    bool m_freeBlockTime = false;
 };
 
 //---------------------------------------------------------

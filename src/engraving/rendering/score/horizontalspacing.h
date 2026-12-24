@@ -49,6 +49,8 @@ public:
                                               bool overrideMinMeasureWidth = false);
     static double updateSpacingForLastAddedMeasure(System* system, bool startOfContinuousLayoutRegion = false);
     static void squeezeSystemToFit(System* system, double& curSysWidth, double targetSysWidth);
+    //! The position of the notes is proportional to their time, in the whole system (blocks without measures)
+    static void spaceByTime(System* system, double targetSystemWidth);
     static void justifySystem(System* system, double curSysWidth, double targetSystemWidth);
 
     static double minHorizontalDistance(const Shape& f, const Shape& s, double spatium, double squeezeFactor = 1.0);

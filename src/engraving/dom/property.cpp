@@ -512,6 +512,8 @@ static constexpr PropertyMetaData propertyList[] = {
 
     { Pid::FREE_BLOCK_POS,                      P_TYPE::POINT,                     PropertyGroup::NONE,       false, "freeBlockPos",                    QT_TRANSLATE_NOOP("engraving/propertyName", "block position") },
     { Pid::FREE_BLOCK_WIDTH,                    P_TYPE::REAL,                      PropertyGroup::NONE,       false, "freeBlockWidth",                  QT_TRANSLATE_NOOP("engraving/propertyName", "block width") },
+    { Pid::FREE_BLOCK_PARTS,                    P_TYPE::STRING,                    PropertyGroup::NONE,       false, "freeBlockParts",                  QT_TRANSLATE_NOOP("engraving/propertyName", "block instruments") },
+    { Pid::FREE_BLOCK_TIME,                     P_TYPE::BOOL,                      PropertyGroup::NONE,       false, "freeBlockTime",                   QT_TRANSLATE_NOOP("engraving/propertyName", "block without measures") },
 
     { Pid::END,                                 P_TYPE::INT,                       PropertyGroup::NONE,       false, "++end++",                         nullptr }
 };

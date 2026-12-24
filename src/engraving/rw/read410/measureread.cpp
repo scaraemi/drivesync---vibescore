@@ -124,6 +124,10 @@ void MeasureRead::readMeasure(Measure* measure, XmlReader& e, ReadContext& ctx, 
             measure->setFreeBlockPos(e.readPoint());
         } else if (tag == "freeBlockWidth") {
             measure->setFreeBlockWidth(e.readDouble());
+        } else if (tag == "freeBlockParts") {
+            measure->setFreeBlockParts(e.readText());
+        } else if (tag == "freeBlockTime") {
+            measure->setFreeBlockTime(e.readBool());
         } else if (tag == "irregular") {
             measure->setIrregular(e.readBool());
         } else if (tag == "breakMultiMeasureRest") {

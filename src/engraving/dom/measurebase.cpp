@@ -448,6 +448,10 @@ PropertyValue MeasureBase::getProperty(Pid id) const
         return freeBlockPos();
     case Pid::FREE_BLOCK_WIDTH:
         return freeBlockWidth();
+    case Pid::FREE_BLOCK_PARTS:
+        return freeBlockParts();
+    case Pid::FREE_BLOCK_TIME:
+        return freeBlockTime();
     default:
         return EngravingItem::getProperty(id);
     }
@@ -481,6 +485,12 @@ bool MeasureBase::setProperty(Pid id, const PropertyValue& value)
     case Pid::FREE_BLOCK_WIDTH:
         setFreeBlockWidth(value.toDouble());
         break;
+    case Pid::FREE_BLOCK_PARTS:
+        setFreeBlockParts(value.value<String>());
+        break;
+    case Pid::FREE_BLOCK_TIME:
+        setFreeBlockTime(value.toBool());
+        break;
     default:
         if (!EngravingItem::setProperty(id, value)) {
             return false;
@@ -511,6 +521,10 @@ PropertyValue MeasureBase::propertyDefault(Pid propertyId) const
         return PointF();
     case Pid::FREE_BLOCK_WIDTH:
         return 0.0;
+    case Pid::FREE_BLOCK_PARTS:
+        return String();
+    case Pid::FREE_BLOCK_TIME:
+        return false;
     default:
         break;
     }

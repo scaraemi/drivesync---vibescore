@@ -6136,19 +6136,69 @@ void NotationInteraction::placeFreeBlock(const System* system, const PointF& pos
     apply();
 }
 
-Fraction NotationInteraction::addFreeBlock(const PointF& pos, double width, int measuresCount)
+Fraction NotationInteraction::addFreeBlock(const Page* page, const FreeBlock& block, int measuresCount)
 {
     startEdit(TranslatableString("undoableAction", "Add block"));
-    const Measure* first = EditFreeBlocks::addBlock(score(), pos, width, measuresCount);
-    const Fraction tick = first ? first->tick() : Fraction(-1, 1);
+    const Measure* first = EditFreeBlocks::addBlock(score(), page, block, measuresCount);
     apply();
-    return tick;
+    return first ? first->tick() : Fraction(-1, 1);
 }
 
 void NotationInteraction::removeFreeBlock(const System* system)
 {
     startEdit(TranslatableString("undoableAction", "Remove block"));
     EditFreeBlocks::removeBlock(score(), system);
+    apply();
+}
+
+Fraction NotationInteraction::moveFreeBlockToPage(const System* system, const Page* page, const PointF& pos)
+{
+    startEdit(TranslatableString("undoableAction", "Arrange blocks"));
+    const Measure* first = EditFreeBlocks::moveToPage(score(), system, page, pos);
+    apply();
+    return first ? first->tick() : Fraction(-1, 1);
+}
+
+Fraction NotationInteraction::duplicateFreeBlock(const System* system, const PointF& pos)
+{
+    startEdit(TranslatableString("undoableAction", "Duplicate block"));
+    const Measure* first = EditFreeBlocks::duplicateBlock(score(), system, pos);
+    apply();
+    return first ? first->tick() : Fraction(-1, 1);
+}
+
+void NotationInteraction::setFreeBlockParts(const System* system, const String& parts)
+{
+    startEdit(TranslatableString("undoableAction", "Instruments of the block"));
+    EditFreeBlocks::setParts(score(), system, parts);
+    apply();
+}
+
+void NotationInteraction::setFreeBlockTime(const System* system, bool freeTime)
+{
+    startEdit(TranslatableString("undoableAction", "Block without measures"));
+    EditFreeBlocks::setFreeTime(score(), system, freeTime);
+    apply();
+}
+
+void NotationInteraction::addBlankPage(const Page* after)
+{
+    startEdit(TranslatableString("undoableAction", "Add page"));
+    EditFreeBlocks::addPage(score(), after);
+    apply();
+}
+
+void NotationInteraction::removePage(const Page* page)
+{
+    startEdit(TranslatableString("undoableAction", "Remove page"));
+    EditFreeBlocks::removePage(score(), page);
+    apply();
+}
+
+void NotationInteraction::setPageObjects(const std::vector<PageObject>& objects)
+{
+    startEdit(TranslatableString("undoableAction", "Edit texts and shapes"));
+    EditFreeBlocks::setPageObjects(score(), objects);
     apply();
 }
 

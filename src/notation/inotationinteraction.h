@@ -33,6 +33,11 @@
 class QKeyEvent;
 class QInputMethodEvent;
 
+namespace mu::engraving {
+struct FreeBlock;
+struct PageObject;
+}
+
 namespace mu::notation {
 class INotationInteraction
 {
@@ -230,10 +235,18 @@ public:
     virtual void makeIntoSystem() = 0;
     virtual void applySystemLock() = 0;
 
-    //! Free blocks: systems put anywhere on the page (mm on the page; see engraving EditFreeBlocks)
+    //! Pages like slides, with free blocks (systems put anywhere on the page), texts and shapes. Positions in mm on
+    //! the page; the ticks returned are where the block begins, -1 if there is none. See engraving EditFreeBlocks
     virtual void placeFreeBlock(const mu::engraving::System* system, const muse::PointF& pos, double width) = 0;
-    virtual Fraction addFreeBlock(const muse::PointF& pos, double width, int measuresCount) = 0; // returns its tick
+    virtual Fraction addFreeBlock(const mu::engraving::Page* page, const mu::engraving::FreeBlock& block, int measuresCount) = 0;
     virtual void removeFreeBlock(const mu::engraving::System* system) = 0;
+    virtual Fraction moveFreeBlockToPage(const mu::engraving::System* system, const mu::engraving::Page* page, const muse::PointF& pos) = 0;
+    virtual Fraction duplicateFreeBlock(const mu::engraving::System* system, const muse::PointF& pos) = 0;
+    virtual void setFreeBlockParts(const mu::engraving::System* system, const muse::String& parts) = 0;
+    virtual void setFreeBlockTime(const mu::engraving::System* system, bool freeTime) = 0;
+    virtual void addBlankPage(const mu::engraving::Page* after) = 0;
+    virtual void removePage(const mu::engraving::Page* page) = 0;
+    virtual void setPageObjects(const std::vector<mu::engraving::PageObject>& objects) = 0;
 
     virtual void addRemoveSystemLocks(AddRemoveSystemLockType intervalType, int interval = 0) = 0;
     virtual bool transpose(const TransposeOptions& options) = 0;

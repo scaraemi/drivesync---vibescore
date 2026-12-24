@@ -158,6 +158,11 @@ void AbstractNotationPaintView::load()
     blocksCallbacks.scaling = [this]() { return currentScaling(); };
     blocksCallbacks.repaint = [this]() { scheduleRedraw(); };
     blocksCallbacks.activeChanged = [this]() { emit arrangeBlocksChanged(); };
+    blocksCallbacks.showRect = [this](const RectF& rect) {
+        adjustCanvasPosition(rect);
+        scheduleRedraw();
+    };
+    blocksCallbacks.selectInstruments = [this]() { dispatcher()->dispatch("instruments"); };
     m_blocksTool = std::make_unique<FreeBlocksTool>(blocksCallbacks);
     m_inputController->setBlocksTool(m_blocksTool.get());
 
@@ -333,6 +338,7 @@ void AbstractNotationPaintView::onLoadNotation(INotationPtr)
     m_selectionRectKnown = false;
 
     m_notation->notationChanged().onNotify(this, [this]() {
+        m_blocksTool->onNotationChanged();
         updateLoopMarkers();
         updateShadowNoteVisibility();
         scheduleRedraw();
@@ -1749,6 +1755,11 @@ void AbstractNotationPaintView::setNotation(INotationPtr notation)
         m_blocksTool->reset();
         emit arrangeBlocksChanged();
     }
+}
+
+QObject* AbstractNotationPaintView::blocksTool() const
+{
+    return m_blocksTool.get();
 }
 
 bool AbstractNotationPaintView::canArrangeBlocks() const

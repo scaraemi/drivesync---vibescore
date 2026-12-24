@@ -81,6 +81,7 @@ class AbstractNotationPaintView : public muse::uicomponents::QuickPaintedView, p
     Q_PROPERTY(bool readOnly READ readonly WRITE setReadonly NOTIFY readonlyChanged)
 
     //! The staves are blocks to put on the page, like the objects of a slide (see FreeBlocksTool)
+    Q_PROPERTY(QObject* blocksTool READ blocksTool NOTIFY arrangeBlocksChanged)
     Q_PROPERTY(bool canArrangeBlocks READ canArrangeBlocks NOTIFY arrangeBlocksChanged)
     Q_PROPERTY(bool arrangeBlocks READ arrangeBlocks WRITE setArrangeBlocks NOTIFY arrangeBlocksChanged)
 
@@ -176,6 +177,7 @@ public:
     bool readonly() const;
     void setReadonly(bool readonly);
 
+    QObject* blocksTool() const;
     bool canArrangeBlocks() const;
     bool arrangeBlocks() const;
     void setArrangeBlocks(bool arrange);

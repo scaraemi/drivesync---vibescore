@@ -221,6 +221,52 @@ void HorizontalSpacing::justifySystem(System* system, double curSysWidth, double
     }
 }
 
+void HorizontalSpacing::spaceByTime(System* system, double targetSystemWidth)
+{
+    Measure* firstMeasure = system->firstMeasure();
+    const Segment* firstNote = firstMeasure ? firstMeasure->first(SegmentType::ChordRest) : nullptr;
+    const Fraction startTick = firstMeasure ? firstMeasure->tick() : Fraction(0, 1);
+    const Fraction totalTicks = system->endTick() - startTick;
+    if (!firstNote || totalTicks <= Fraction(0, 1)) {
+        return;
+    }
+
+    // After the clef and the key signature. The time signature is not shown
+    double startX = firstMeasure->x() + firstNote->x();
+    if (const Segment* timeSig = firstMeasure->first(SegmentType::TimeSig)) {
+        startX = firstMeasure->x() + timeSig->x();
+    }
+    const double timeWidth = targetSystemWidth - startX;
+    if (timeWidth <= 0.0) {
+        return;
+    }
+
+    auto xAt = [&](const Fraction& tick) {
+        return startX + timeWidth * (tick - startTick).toDouble() / totalTicks.toDouble();
+    };
+
+    for (MeasureBase* mb : system->measures()) {
+        if (!mb->isMeasure()) {
+            continue;
+        }
+        Measure* m = toMeasure(mb);
+        const double measureX = m == firstMeasure ? m->x() : xAt(m->tick());
+        m->mutldata()->setPosX(measureX);
+        m->setWidth(xAt(m->endTick()) - measureX);
+
+        for (Segment& s : m->segments()) {
+            const bool header = m == firstMeasure && s.rtick().isZero() && !s.isChordRestType() && !s.isTimeSigType();
+            if (!header) {
+                s.mutldata()->setPosX(xAt(s.tick()) - measureX);
+            }
+        }
+        for (Segment* s = m->first(SegmentType::ChordRest); s; s = s->next(SegmentType::ChordRest)) {
+            const Segment* next = s->next(SegmentType::ChordRest);
+            s->setWidth(xAt(next ? next->tick() : m->endTick()) - measureX - s->x());
+        }
+    }
+}
+
 void HorizontalSpacing::spaceMeasureGroup(const std::vector<Measure*>& measureGroup, HorizontalSpacingContext& ctx)
 {
     if (measureGroup.empty()) {

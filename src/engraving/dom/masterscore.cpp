@@ -561,7 +561,9 @@ MeasureBase* MasterScore::insertMeasure(MeasureBase* beforeMeasure, const Insert
         newMeasure->setTicks(currentTimeSig);
 
         undo(new InsertMeasures(newMeasure, newMeasure, options.moveStaffTypeChanges));
-        EditFreeBlocks::onMeasureInserted(score, newMeasure);
+        if (options.joinFreeBlocks) {
+            EditFreeBlocks::onMeasureInserted(score, newMeasure);
+        }
 
         ticks = newMeasure->ticks();
         Measure* measureInsert = nullptr; // insert before

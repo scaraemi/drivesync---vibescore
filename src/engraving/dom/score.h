@@ -63,6 +63,7 @@
 #include "select.h"
 #include "spannermap.h"
 #include "synthesizerstate.h"
+#include "pageobject.h"
 #include "systemlock.h"
 #include "tuplet.h"
 
@@ -206,6 +207,7 @@ struct Position {
     int line = 0;
     int fret = INVALID_FRET_INDEX;
     PointF pos;
+    Fraction freeTick = Fraction(-1, 1); // in a block without measures: where the note begins, there may be no segment yet
 };
 
 enum class PlayMode : char {
@@ -942,6 +944,7 @@ public:
         bool cloneBoxToAllParts = true;
         bool moveStaffTypeChanges = true;
         bool ignoreBarLines = false;
+        bool joinFreeBlocks = true; // at the edge of a free block, the measure goes in it (see EditFreeBlocks)
     };
 
     MeasureBase* insertMeasure(ElementType type, MeasureBase* beforeMeasure = nullptr,
@@ -1060,6 +1063,10 @@ public:
     const PaddingTable& paddingTable() const { return m_paddingTable; }
 
     void autoUpdateSpatium();
+
+    //! Texts and shapes on the pages, over (or behind) the music
+    const std::vector<PageObject>& pageObjects() const { return m_pageObjects; }
+    void setPageObjects(const std::vector<PageObject>& objects) { m_pageObjects = objects; }
 
     const SystemLocks* systemLocks() const { return &m_systemLocks; }
     void addSystemLock(const SystemLock* lock);
@@ -1188,6 +1195,7 @@ private:
     std::vector<Staff*> m_staves;
     std::vector<Staff*> m_systemObjectStaves;
     SystemLocks m_systemLocks;
+    std::vector<PageObject> m_pageObjects;
 
     SpannerMap m_spanner;
     std::set<Spanner*> m_unmanagedSpanner;

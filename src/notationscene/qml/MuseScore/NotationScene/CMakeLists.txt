@@ -197,6 +197,7 @@ qt_add_qml_module(notationscene_qml
         internal/NotationSwitchPanel.qml
         internal/NotationSwitchScrollArrowButton.qml
         internal/AnalysisOverlay.qml
+        internal/ArrangeToolbar.qml
         internal/AnalysisPropertiesPanel.qml
         internal/NoteInputBarActionDelegate.qml
         internal/NoteInputBarCustomisePopup.qml

@@ -190,8 +190,15 @@ public:
     MOCK_METHOD(void, makeIntoSystem, (), (override));
     MOCK_METHOD(void, applySystemLock, (), (override));
     MOCK_METHOD(void, placeFreeBlock, (const mu::engraving::System*, const muse::PointF&, double), (override));
-    MOCK_METHOD(Fraction, addFreeBlock, (const muse::PointF&, double, int), (override));
+    MOCK_METHOD(Fraction, addFreeBlock, (const mu::engraving::Page*, const mu::engraving::FreeBlock&, int), (override));
     MOCK_METHOD(void, removeFreeBlock, (const mu::engraving::System*), (override));
+    MOCK_METHOD(Fraction, moveFreeBlockToPage, (const mu::engraving::System*, const mu::engraving::Page*, const muse::PointF&), (override));
+    MOCK_METHOD(Fraction, duplicateFreeBlock, (const mu::engraving::System*, const muse::PointF&), (override));
+    MOCK_METHOD(void, setFreeBlockParts, (const mu::engraving::System*, const muse::String&), (override));
+    MOCK_METHOD(void, setFreeBlockTime, (const mu::engraving::System*, bool), (override));
+    MOCK_METHOD(void, addBlankPage, (const mu::engraving::Page*), (override));
+    MOCK_METHOD(void, removePage, (const mu::engraving::Page*), (override));
+    MOCK_METHOD(void, setPageObjects, (const std::vector<mu::engraving::PageObject>&), (override));
 
     MOCK_METHOD(void, addRemoveSystemLocks, (AddRemoveSystemLockType, int), (override));
     MOCK_METHOD(bool, transpose, (const TransposeOptions&), (override));

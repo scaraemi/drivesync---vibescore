@@ -53,6 +53,7 @@
 
 #include "../compat/readstyle.h"
 #include "../compat/tremolocompat.h"
+#include "../pageobjectsrw.h"
 #include "staffread.h"
 #include "tread.h"
 
@@ -214,6 +215,8 @@ bool Read410::readScoreTag(Score* score, XmlReader& e, ReadContext& ctx)
                     e.skipCurrentElement();
                 }
             }
+        } else if (tag == "PageObjects") {
+            readPageObjects(score, e);
         } else if (tag == "SystemLocks") {
             TRead::readSystemLocks(score, e);
         } else if (tag == "Part") {

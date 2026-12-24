@@ -23,9 +23,12 @@
 
 #include "draw/painter.h"
 #include "dom/score.h"
+#include "dom/measurebase.h"
 #include "dom/page.h"
+#include "dom/system.h"
 #include "dom/engravingitem.h"
 
+#include "pageobjectpaint.h"
 #include "tdraw.h"
 #include "debugpaint.h"
 
@@ -146,7 +149,9 @@ void Paint::paintScore(Painter* painter, Score* score, const IScoreRenderer::Sco
             }
 
             std::vector<EngravingItem*> elements = page->items(drawRect.translated(-pagePos));
+            paintPageObjects(painter, score, pi, true /*behind*/);
             paintItems(*painter, elements, opt);
+            paintPageObjects(painter, score, pi, false /*behind*/);
 
             if (disableClipping) {
                 painter->setClipping(false);
@@ -217,10 +222,32 @@ SizeF Paint::pageSizeInch(const Score* score, const IScoreRenderer::ScorePaintOp
     return pageRect.size() / mu::engraving::DPI;
 }
 
+//! A block without measures shows only its notes: no barlines, time signatures and rests
+static bool isHiddenByFreeTime(const EngravingItem* item)
+{
+    switch (item->type()) {
+    case ElementType::BAR_LINE:
+    case ElementType::TIMESIG:
+    case ElementType::REST:
+    case ElementType::MMREST:
+    case ElementType::MEASURE_NUMBER:
+        break;
+    case ElementType::NOTEDOT:
+        if (!item->parentItem() || !item->parentItem()->isRest()) {
+            return false;
+        }
+        break;
+    default:
+        return false;
+    }
+    const System* system = toSystem(item->findAncestor(ElementType::SYSTEM));
+    return system && system->isFreeBlock() && system->first()->freeBlockDataMeasure()->freeBlockTime();
+}
+
 void Paint::paintItem(Painter& painter, const EngravingItem* item, const PaintOptions& opt)
 {
     TRACEFUNC;
-    if (item->ldata()->isSkipDraw()) {
+    if (item->ldata()->isSkipDraw() || isHiddenByFreeTime(item)) {
         return;
     }
     item->itemDiscovered = false;

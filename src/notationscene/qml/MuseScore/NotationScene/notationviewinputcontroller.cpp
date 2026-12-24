@@ -1544,7 +1544,7 @@ bool NotationViewInputController::shortcutOverrideEvent(QKeyEvent* event)
         }
     }
 
-    if (isBlocksToolActive() && m_blocksTool->acceptsKey(key)) {
+    if (isBlocksToolActive() && m_blocksTool->acceptsKey(key, event->modifiers())) {
         return true;
     }
 

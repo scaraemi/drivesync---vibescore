@@ -266,6 +266,20 @@ FocusScope {
 
                         onClicked: notationView.arrangeBlocks = !notationView.arrangeBlocks
                     }
+
+                    ArrangeToolbar {
+                        anchors.top: arrangeButton.bottom
+                        anchors.topMargin: 6
+                        anchors.right: parent.right
+                        anchors.rightMargin: 12
+                        width: parent.width - 24
+
+                        visible: arrangeButton.visible && notationView.arrangeBlocks
+                        tool: notationView.blocksTool
+
+                        navigationSection: navSec
+                        navigationOrder: analysisOverlay.navigationOrder + 2
+                    }
                 }
 
                 onPinchToZoom: function(scale, pos) {
