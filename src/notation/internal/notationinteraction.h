@@ -245,6 +245,10 @@ public:
     void removeFreeBlock(const mu::engraving::System* system) override;
     Fraction moveFreeBlockToPage(const mu::engraving::System* system, const mu::engraving::Page* page, const muse::PointF& pos) override;
     Fraction duplicateFreeBlock(const mu::engraving::System* system, const muse::PointF& pos) override;
+    mu::engraving::FreeBlockCopy copyFreeBlock(const mu::engraving::System* system) override;
+    Fraction pasteFreeBlock(const mu::engraving::Page* page, const mu::engraving::FreeBlockCopy& copy) override;
+    void setFreeBlockGroup(const mu::engraving::System* system, int group) override;
+    void moveInstrumentName(mu::engraving::InstrumentName* name, const muse::PointF& offset) override;
     void setFreeBlockParts(const mu::engraving::System* system, const muse::String& parts) override;
     void setFreeBlockTime(const mu::engraving::System* system, bool freeTime) override;
     void addBlankPage(const mu::engraving::Page* after) override;

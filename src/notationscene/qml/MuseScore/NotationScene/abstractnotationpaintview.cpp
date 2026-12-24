@@ -156,6 +156,7 @@ void AbstractNotationPaintView::load()
     FreeBlocksTool::Callbacks blocksCallbacks;
     blocksCallbacks.notation = [this]() { return notation(); };
     blocksCallbacks.scaling = [this]() { return currentScaling(); };
+    blocksCallbacks.toView = [this](const PointF& pos) { return fromLogical(pos).toQPointF(); };
     blocksCallbacks.repaint = [this]() { scheduleRedraw(); };
     blocksCallbacks.activeChanged = [this]() { emit arrangeBlocksChanged(); };
     blocksCallbacks.showRect = [this](const RectF& rect) {
@@ -163,6 +164,11 @@ void AbstractNotationPaintView::load()
         scheduleRedraw();
     };
     blocksCallbacks.selectInstruments = [this]() { dispatcher()->dispatch("instruments"); };
+    blocksCallbacks.selectImage = [this]() {
+        const std::vector<std::string> filter { muse::trc("notation", "Images") + " (*.png *.jpg *.jpeg *.webp *.gif *.bmp *.svg)" };
+        return interactive()->selectOpeningFileSync(muse::trc("notation", "Insert Image"), "", filter);
+    };
+    blocksCallbacks.dataPath = [this]() { return globalConfiguration()->userAppDataPath(); };
     m_blocksTool = std::make_unique<FreeBlocksTool>(blocksCallbacks);
     m_inputController->setBlocksTool(m_blocksTool.get());
 

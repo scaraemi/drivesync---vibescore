@@ -22,11 +22,16 @@
 
 #pragma once
 
+#include <vector>
+
+#include "../dom/pageobject.h"
+
 namespace mu::engraving {
 class Score;
 class XmlReader;
 class XmlWriter;
 
-void writePageObjects(const Score* score, XmlWriter& xml);
-void readPageObjects(Score* score, XmlReader& xml);
+void writePageObjects(const std::vector<PageObject>& objects, XmlWriter& xml);
+//! From inside the <PageObjects> element
+std::vector<PageObject> readPageObjects(XmlReader& xml);
 }

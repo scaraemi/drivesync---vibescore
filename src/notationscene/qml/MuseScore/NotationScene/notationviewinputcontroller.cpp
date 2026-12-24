@@ -674,6 +674,13 @@ void NotationViewInputController::setBlocksTool(FreeBlocksTool* tool)
     m_blocksTool = tool;
 }
 
+//! Esc, when there is nothing else to leave
+bool NotationViewInputController::isLeavingStaff(const QKeyEvent* event) const
+{
+    return m_blocksTool && m_blocksTool->isInStaff() && !m_readonly && event->key() == Qt::Key_Escape
+           && !m_view->isNoteEnterMode() && !viewInteraction()->isEditingElement() && viewInteraction()->selection()->isNone();
+}
+
 bool NotationViewInputController::isBlocksToolActive() const
 {
     return m_blocksTool && m_blocksTool->isActive() && !m_readonly;
@@ -694,10 +701,14 @@ void NotationViewInputController::mousePressEvent(QMouseEvent* event)
     PointF logicPos = m_view->toLogical(event->pos());
     Qt::MouseButton button = event->button();
 
+    if (m_blocksTool && button == Qt::LeftButton && !m_readonly && m_blocksTool->isLeavingStaff(logicPos)) {
+        m_blocksTool->setActive(true);
+    }
+
     if (isBlocksToolActive() && button != Qt::MiddleButton) {
         m_mouseDownInfo.dragAction = MouseDownInfo::Nothing;
         if (button == Qt::LeftButton) {
-            m_blocksTool->pointerPress(logicPos);
+            m_blocksTool->pointerPress(logicPos, event->modifiers());
         }
         event->accept();
         return;
@@ -1544,7 +1555,7 @@ bool NotationViewInputController::shortcutOverrideEvent(QKeyEvent* event)
         }
     }
 
-    if (isBlocksToolActive() && m_blocksTool->acceptsKey(key, event->modifiers())) {
+    if ((isBlocksToolActive() && m_blocksTool->acceptsKey(key, event->modifiers())) || isLeavingStaff(event)) {
         return true;
     }
 
@@ -1571,6 +1582,12 @@ bool NotationViewInputController::shortcutOverrideEvent(QKeyEvent* event)
 void NotationViewInputController::keyPressEvent(QKeyEvent* event)
 {
     if (isAnalysisActive() && analysisService()->keyPress(event->key(), event->modifiers())) {
+        event->accept();
+        return;
+    }
+
+    if (isLeavingStaff(event)) {
+        m_blocksTool->setActive(true);
         event->accept();
         return;
     }

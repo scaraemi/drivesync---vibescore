@@ -2843,7 +2843,9 @@ void SystemLayout::layoutInstrumentNames(System* system, LayoutContext& ctx)
                     y2 = system->staff(staffIdx + 2)->bbox().bottom();
                     break;
                 }
-                t->mutldata()->setPosY(y1 + (y2 - y1) * .5 + t->offset().y());
+                // Here, and not when the names are made: only now the system has its measures, which keep the offsets
+                t->setOffset(t->propertyDefault(Pid::OFFSET).value<PointF>() + t->userOffset());
+                t->mutldata()->setPosY(y1 + (y2 - y1) * .5 + t->propertyDefault(Pid::OFFSET).value<PointF>().y());
             }
         }
         staffIdx += nstaves;

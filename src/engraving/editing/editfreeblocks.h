@@ -24,6 +24,8 @@
 
 #include <vector>
 
+#include "global/types/bytearray.h"
+
 #include "../types/types.h"
 
 namespace mu::engraving {
@@ -39,6 +41,15 @@ struct FreeBlock {
     double width = 0.0;     // mm; 0: not a free block
     String parts;           // see MeasureBase::freeBlockParts
     bool freeTime = false;  // see MeasureBase::freeBlockTime
+    int group = 0;          // see MeasureBase::freeBlockGroup
+    String nameOffsets;     // see MeasureBase::instrumentNameOffsets
+};
+
+//! A block with its music, to put it in another place or score
+struct FreeBlockCopy {
+    FreeBlock block;
+    std::vector<Fraction> lengths; // of the measures
+    muse::ByteArray music;         // as in the clipboard. Empty: only the staves
 };
 
 //! Free blocks: systems that the user puts anywhere on the page, like the objects of a slide
@@ -62,6 +73,12 @@ public:
     static Measure* moveToPage(Score* score, const System* system, const Page* page, const PointF& pos);
     static Measure* duplicateBlock(Score* score, const System* system, const PointF& pos);
 
+    static FreeBlockCopy copyBlock(Score* score, const System* system);
+    //! Where the copy says. Returns its first measure
+    static Measure* pasteBlock(Score* score, const Page* page, const FreeBlockCopy& copy);
+
+    static FreeBlock blockOf(const System* system);
+    static void setGroup(Score* score, const System* system, int group);
     static void setParts(Score* score, const System* system, const String& parts);
     static void setFreeTime(Score* score, const System* system, bool freeTime);
 

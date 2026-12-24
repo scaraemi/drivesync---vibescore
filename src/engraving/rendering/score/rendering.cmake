@@ -7,6 +7,10 @@ set(RENDERING_SCORE_SRC
     ${CMAKE_CURRENT_LIST_DIR}/paint.h
     ${CMAKE_CURRENT_LIST_DIR}/pageobjectpaint.cpp
     ${CMAKE_CURRENT_LIST_DIR}/pageobjectpaint.h
+    ${CMAKE_CURRENT_LIST_DIR}/pageobjectshapes.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/pageobjectshapes.h
+    ${CMAKE_CURRENT_LIST_DIR}/pageobjecttext.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/pageobjecttext.h
     ${CMAKE_CURRENT_LIST_DIR}/debugpaint.cpp
     ${CMAKE_CURRENT_LIST_DIR}/debugpaint.h
     ${CMAKE_CURRENT_LIST_DIR}/paintdebugger.cpp

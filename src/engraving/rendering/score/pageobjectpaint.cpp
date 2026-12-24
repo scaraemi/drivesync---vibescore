@@ -20,78 +20,436 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-
 #include "pageobjectpaint.h"
 
+#include <algorithm>
 #include <cmath>
+#include <map>
 
-#include "draw/types/font.h"
+#include "draw/iimageprovider.h"
+#include "draw/types/painterpath.h"
+#include "modularity/ioc.h"
 
 #include "dom/mscore.h"
+#include "dom/page.h"
 #include "dom/pageobject.h"
 #include "dom/score.h"
+
+#include "pageobjectshapes.h"
+#include "pageobjecttext.h"
 
 using namespace muse;
 using namespace muse::draw;
 using namespace mu::engraving;
+using namespace mu::engraving::rendering::score;
 
-void rendering::score::paintPageObject(Painter* painter, const PageObject& object)
+static Color withOpacity(Color color, double opacity)
 {
-    const RectF r(object.rect.x() * DPMM, object.rect.y() * DPMM, object.rect.width() * DPMM, object.rect.height() * DPMM);
-    const double lineWidth = object.lineWidth * DPMM;
+    color.setAlpha(int(std::lround(color.alpha() * std::clamp(opacity, 0.0, 1.0))));
+    return color;
+}
 
-    painter->setPen(Pen(object.color, lineWidth, PenStyle::SolidLine, PenCapStyle::RoundCap, PenJoinStyle::RoundJoin));
-    painter->setBrush(object.fill.alpha() > 0 ? Brush(object.fill) : Brush(BrushStyle::NoBrush));
+static Color mixed(const Color& a, const Color& b, double t)
+{
+    auto mix = [t](int x, int y) { return int(std::lround(x + (y - x) * t)); };
+    return Color(mix(a.red(), b.red()), mix(a.green(), b.green()), mix(a.blue(), b.blue()), mix(a.alpha(), b.alpha()));
+}
 
-    switch (object.type) {
-    case PageObject::Type::Text: {
-        if (object.fill.alpha() > 0) {
-            painter->fillRect(r, Brush(object.fill));
+static PainterPath pathOf(const std::vector<ShapeContour>& contours, bool onlyClosed)
+{
+    PainterPath path;
+    for (const ShapeContour& contour : contours) {
+        if (contour.points.size() < 2 || (onlyClosed && !contour.closed)) {
+            continue;
         }
-        Font font(Font::FontFamily(u"Edwin"), Font::Type::Text);
-        font.setPointSizeF(object.fontSize);
-        font.setBold(object.bold);
-        font.setItalic(object.italic);
-        painter->setFont(font);
-        painter->drawText(r, int(AlignLeft) | int(AlignTop) | int(TextWordWrap) | int(TextDontClip), object.text);
+        path.moveTo(contour.points.front());
+        for (size_t i = 1; i < contour.points.size(); ++i) {
+            path.lineTo(contour.points[i]);
+        }
+        if (contour.closed) {
+            path.lineTo(contour.points.front());
+        }
+    }
+    return path;
+}
+
+//! The part of the polygon on the positive side of a line: direction * p >= start
+static std::vector<PointF> cut(const std::vector<PointF>& points, const PointF& direction, double start)
+{
+    auto side = [&](const PointF& p) { return p.x() * direction.x() + p.y() * direction.y() - start; };
+    std::vector<PointF> result;
+    for (size_t i = 0; i < points.size(); ++i) {
+        const PointF& a = points[i];
+        const PointF& b = points[(i + 1) % points.size()];
+        const double sa = side(a);
+        const double sb = side(b);
+        if (sa >= 0.0) {
+            result.push_back(a);
+        }
+        if ((sa > 0.0 && sb < 0.0) || (sa < 0.0 && sb > 0.0)) {
+            const double t = sa / (sa - sb);
+            result.emplace_back(a.x() + (b.x() - a.x()) * t, a.y() + (b.y() - a.y()) * t);
+        }
+    }
+    return result;
+}
+
+//! In strips: the painter has only plain colours, on every output
+static void fillWithGradient(Painter* painter, const std::vector<ShapeContour>& contours, const RectF& rect, const Color& from,
+                             const Color& to, double angle)
+{
+    static constexpr int STRIPS = 96;
+
+    const PointF direction(std::cos(angle * M_PI / 180.0), std::sin(angle * M_PI / 180.0));
+    double min = 0.0;
+    double max = 0.0;
+    bool first = true;
+    for (const PointF& p : { rect.topLeft(), rect.topRight(), rect.bottomLeft(), rect.bottomRight() }) {
+        const double d = p.x() * direction.x() + p.y() * direction.y();
+        min = first ? d : std::min(min, d);
+        max = first ? d : std::max(max, d);
+        first = false;
+    }
+
+    // Opaque strips go on to the end, each over the one before: no gaps between them
+    const bool opaque = from.alpha() == 255 && to.alpha() == 255;
+    const PointF back(-direction.x(), -direction.y());
+
+    painter->setNoPen();
+    for (int i = 0; i < STRIPS; ++i) {
+        const double start = min + (max - min) * i / STRIPS;
+        const double end = min + (max - min) * (i + 1) / STRIPS;
+        std::vector<ShapeContour> strip;
+        for (const ShapeContour& contour : contours) {
+            if (!contour.closed) {
+                continue;
+            }
+            std::vector<PointF> points = i == 0 ? contour.points : cut(contour.points, direction, start);
+            if (!opaque) {
+                points = cut(points, back, -end);
+            }
+            if (points.size() > 2) {
+                strip.push_back({ points, true });
+            }
+        }
+        painter->fillPath(pathOf(strip, true), Brush(mixed(from, to, (i + 0.5) / STRIPS)));
+    }
+}
+
+static Pen penOf(const PageObject& object, const Color& color)
+{
+    Pen pen(color, object.lineWidth * DPMM, PenStyle::SolidLine, PenCapStyle::RoundCap, PenJoinStyle::RoundJoin);
+    // In line widths
+    switch (object.dash) {
+    case 1:
+        pen.setCapStyle(PenCapStyle::FlatCap);
+        pen.setDashPattern({ 4.0, 3.0 });
+        break;
+    case 2:
+        pen.setDashPattern({ 0.1, 2.4 });
+        break;
+    case 3:
+        pen.setCapStyle(PenCapStyle::FlatCap);
+        pen.setDashPattern({ 5.0, 2.5, 1.0, 2.5 });
+        break;
+    default:
         break;
     }
-    case PageObject::Type::Rectangle:
-        painter->drawRect(r);
-        break;
-    case PageObject::Type::Ellipse:
-        painter->drawEllipse(r);
-        break;
-    case PageObject::Type::Line:
-    case PageObject::Type::Arrow: {
-        const PointF p1 = r.topLeft();
-        const PointF p2(r.x() + r.width(), r.y() + r.height());
-        const double length = std::hypot(p2.x() - p1.x(), p2.y() - p1.y());
-        if (object.type == PageObject::Type::Line || length <= 0.0) {
-            painter->drawLine(p1, p2);
-            break;
-        }
-        const double head = std::min((2.0 + 3.0 * object.lineWidth) * DPMM, length);
-        const PointF dir((p2.x() - p1.x()) / length, (p2.y() - p1.y()) / length);
-        const PointF base(p2.x() - dir.x() * head, p2.y() - dir.y() * head);
-        const PointF side(-dir.y() * head * 0.4, dir.x() * head * 0.4);
-        painter->drawLine(p1, base);
-        painter->setPen(Pen(PenStyle::NoPen));
-        painter->setBrush(Brush(object.color));
-        const PointF points[] { p2, base + side, base - side };
+    return pen;
+}
+
+//! The point is the end of the line; returns how much shorter the line has to be
+static double headLength(const PageObject& object, PageObject::ArrowHead head)
+{
+    const double size = (2.0 + 3.0 * object.lineWidth) * DPMM;
+    return head == PageObject::ArrowHead::Triangle ? size * 0.9 : head == PageObject::ArrowHead::Circle ? size * 0.35 : 0.0;
+}
+
+static void paintHead(Painter* painter, const PageObject& object, PageObject::ArrowHead head, const PointF& tip, const PointF& from,
+                      const Color& color)
+{
+    const double length = std::hypot(tip.x() - from.x(), tip.y() - from.y());
+    if (head == PageObject::ArrowHead::None || length <= 0.0) {
+        return;
+    }
+    const double size = (2.0 + 3.0 * object.lineWidth) * DPMM;
+    const PointF dir((tip.x() - from.x()) / length, (tip.y() - from.y()) / length);
+    const PointF side(-dir.y() * size * 0.42, dir.x() * size * 0.42);
+    const PointF base(tip.x() - dir.x() * size, tip.y() - dir.y() * size);
+
+    switch (head) {
+    case PageObject::ArrowHead::Triangle: {
+        painter->setNoPen();
+        painter->setBrush(Brush(color));
+        const PointF points[] { tip, base + side, base - side };
         painter->drawPolygon(points, 3);
         break;
     }
-    case PageObject::Type::Pen: {
-        std::vector<PointF> points;
-        for (const PointF& p : object.points) {
-            points.emplace_back(r.x() + p.x() * r.width(), r.y() + p.y() * r.height());
-        }
-        if (points.size() > 1) {
-            painter->drawPolyline(points.data(), points.size());
+    case PageObject::ArrowHead::Circle:
+        painter->setNoPen();
+        painter->setBrush(Brush(color));
+        painter->drawEllipse(tip, size * 0.35, size * 0.35);
+        break;
+    case PageObject::ArrowHead::Open:
+    case PageObject::ArrowHead::Bar: {
+        painter->setPen(Pen(color, object.lineWidth * DPMM, PenStyle::SolidLine, PenCapStyle::RoundCap, PenJoinStyle::RoundJoin));
+        painter->setBrush(Brush(BrushStyle::NoBrush));
+        if (head == PageObject::ArrowHead::Open) {
+            const PointF points[] { base + side, tip, base - side };
+            painter->drawPolyline(points, 3);
+        } else {
+            painter->drawLine(tip + side, tip - side);
         }
         break;
     }
+    case PageObject::ArrowHead::None:
+        break;
+    }
+}
+
+static void paintLine(Painter* painter, const PageObject& object, const Color& color)
+{
+    std::vector<PointF> points = linePoints(object.shape, PointF(object.rect.width() * DPMM, object.rect.height() * DPMM));
+    const PointF start = points.front();
+    const PointF end = points.back();
+    const double size = (2.0 + 3.0 * object.lineWidth) * DPMM;
+
+    // On a curve a head points as the part of the line that it covers, not as its last bit
+    auto directionFrom = [&points, size](bool atEnd) {
+        const PointF& tip = atEnd ? points.back() : points.front();
+        PointF from = tip;
+        for (size_t i = 1; i < points.size(); ++i) {
+            const PointF& p = atEnd ? points[points.size() - 1 - i] : points[i];
+            const bool isCorner = points.size() < 6; // straight parts
+            from = p;
+            const double distance = std::hypot(p.x() - tip.x(), p.y() - tip.y());
+            if (distance >= size || (isCorner && distance > 0.01)) {
+                break;
+            }
+        }
+        return from;
+    };
+    const PointF startFrom = directionFrom(false);
+    const PointF endFrom = directionFrom(true);
+
+    // The line stops inside the head
+    auto shorten = [](std::vector<PointF>& line, const PointF& from, double by) { // at the end
+        const PointF tip = line.back();
+        const double length = std::hypot(from.x() - tip.x(), from.y() - tip.y());
+        if (by <= 0.0 || length <= by) {
+            return;
+        }
+        while (line.size() > 1 && std::hypot(line.back().x() - tip.x(), line.back().y() - tip.y()) < by) {
+            line.pop_back();
+        }
+        line.emplace_back(tip.x() + (from.x() - tip.x()) * by / length, tip.y() + (from.y() - tip.y()) * by / length);
+    };
+    shorten(points, endFrom, headLength(object, object.endHead));
+    std::reverse(points.begin(), points.end());
+    shorten(points, startFrom, headLength(object, object.startHead));
+    std::reverse(points.begin(), points.end());
+
+    painter->setPen(penOf(object, color));
+    painter->setBrush(Brush(BrushStyle::NoBrush));
+    painter->drawPolyline(points.data(), points.size());
+    paintHead(painter, object, object.startHead, start, startFrom, color);
+    paintHead(painter, object, object.endHead, end, endFrom, color);
+}
+
+static std::shared_ptr<Pixmap> pixmapOf(const ByteArray& image)
+{
+    // The bytes are shared by the copies of the object (undo...)
+    static std::map<const uint8_t*, std::pair<ByteArray, std::shared_ptr<Pixmap> > > cache;
+
+    if (image.empty()) {
+        return nullptr;
+    }
+    auto it = cache.find(image.constData());
+    if (it == cache.end()) {
+        if (cache.size() > 64) {
+            cache.clear();
+        }
+        auto provider = modularity::globalIoc()->resolve<IImageProvider>("engraving");
+        it = cache.emplace(image.constData(), std::make_pair(image, provider ? provider->createPixmap(image) : nullptr)).first;
+    }
+    return it->second.second && !it->second.second->isNull() ? it->second.second : nullptr;
+}
+
+static void paintImage(Painter* painter, const ByteArray& image, const RectF& rect)
+{
+    const std::shared_ptr<Pixmap> pixmap = pixmapOf(image);
+    if (!pixmap || rect.width() <= 0.0 || rect.height() <= 0.0) {
+        return;
+    }
+    painter->save();
+    painter->translate(rect.topLeft());
+    painter->scale(rect.width() / pixmap->width(), rect.height() / pixmap->height());
+    painter->drawPixmap(PointF(), *pixmap);
+    painter->restore();
+}
+
+static void paintText(Painter* painter, const PageObject& object, int pageNumber)
+{
+    const RectF box = textBox(object);
+    const PageTextLayout layout = layoutPageText(object.text, box.width() * DPMM, pageNumber);
+    const double y = box.y() * DPMM + (box.height() * DPMM - layout.height) * 0.5 * object.text.verticalAlign;
+
+    painter->setBrush(Brush(BrushStyle::NoBrush));
+    for (const PageTextLine& line : layout.lines) {
+        for (const PageTextPiece& piece : line.pieces) {
+            painter->setFont(fontOf(*piece.run));
+            painter->setPen(Pen(withOpacity(piece.run->color, object.opacity)));
+            painter->drawText(PointF(box.x() * DPMM + piece.x, y + line.baseline), piece.text);
+        }
+    }
+}
+
+void rendering::score::paintPageObject(Painter* painter, const PageObject& object, const PageObjectPaintOptions& options)
+{
+    if (object.type == PageObject::Type::Background) {
+        if (object.fillEnd.alpha() > 0) {
+            const RectF& r = options.pageRect;
+            fillWithGradient(painter, { { { r.topLeft(), r.topRight(), r.bottomRight(), r.bottomLeft() }, true } }, r, object.fill,
+                             object.fillEnd, object.gradientAngle);
+        } else if (object.fill.alpha() > 0) {
+            painter->fillRect(options.pageRect, Brush(object.fill));
+        }
+        if (const std::shared_ptr<Pixmap> pixmap = pixmapOf(object.image)) {
+            // It covers the page, without being stretched
+            const double scale = std::max(options.pageRect.width() / pixmap->width(), options.pageRect.height() / pixmap->height());
+            const double w = pixmap->width() * scale;
+            const double h = pixmap->height() * scale;
+            painter->save();
+            painter->setClipRect(options.pageRect);
+            paintImage(painter, object.image, RectF(options.pageRect.center().x() - w / 2, options.pageRect.center().y() - h / 2, w, h));
+            painter->restore();
+        }
+        return;
+    }
+
+    const double width = object.rect.width() * DPMM;
+    const double height = object.rect.height() * DPMM;
+
+    painter->save();
+    painter->translate(PointF(object.rect.x() * DPMM, object.rect.y() * DPMM));
+    if (object.rotation != 0.0 && !object.isLine()) {
+        painter->translate(PointF(width / 2, height / 2));
+        painter->rotate(object.rotation);
+        painter->translate(PointF(-width / 2, -height / 2));
+    }
+
+    const Color outline = withOpacity(object.color, object.opacity);
+    const Color fill = withOpacity(object.fill, object.opacity);
+    const Color fillEnd = withOpacity(object.fillEnd, object.opacity);
+
+    std::vector<ShapeContour> contours;
+    switch (object.type) {
+    case PageObject::Type::Shape:
+        contours = shapeContours(object.shape, width, height);
+        break;
+    case PageObject::Type::Text:
+    case PageObject::Type::Image:
+        contours = shapeContours(u"rectangle", width, height);
+        break;
+    case PageObject::Type::Pen: {
+        ShapeContour contour;
+        contour.closed = false;
+        for (const PointF& p : object.points) {
+            contour.points.emplace_back(p.x() * width, p.y() * height);
+        }
+        contours.push_back(contour);
+        break;
+    }
+    case PageObject::Type::Line:
+    case PageObject::Type::Background:
+        break;
+    }
+
+    // A text has no outline: its colour is the one of the characters
+    const bool hasOutline = object.type != PageObject::Type::Text && object.color.alpha() > 0 && object.lineWidth > 0.0;
+    const bool hasFill = object.fill.alpha() > 0;
+
+    if (object.shadow) {
+        // Wider and fainter each time: a soft edge
+        static constexpr int LAYERS = 5;
+        const Color shadow = withOpacity(Color(0, 0, 0, 22), object.opacity);
+        painter->save();
+        painter->translate(PointF(0.9 * DPMM, 0.9 * DPMM));
+        for (int i = 0; i < LAYERS; ++i) {
+            const double spread = (0.1 + 0.35 * i) * DPMM;
+            const Pen pen(shadow, (hasOutline ? object.lineWidth * DPMM : 0.0) + spread, PenStyle::SolidLine, PenCapStyle::RoundCap,
+                          PenJoinStyle::RoundJoin);
+            if (object.isLine()) {
+                const std::vector<PointF> points = linePoints(object.shape, PointF(width, height));
+                painter->setPen(pen);
+                painter->setBrush(Brush(BrushStyle::NoBrush));
+                painter->drawPolyline(points.data(), points.size());
+            } else if (object.type != PageObject::Type::Text || hasFill) {
+                if (hasFill || object.type == PageObject::Type::Image) {
+                    painter->setPen(pen);
+                    painter->setBrush(Brush(shadow));
+                    painter->drawPath(pathOf(contours, true));
+                } else {
+                    painter->strokePath(pathOf(contours, false), pen);
+                }
+            }
+        }
+        painter->restore();
+    }
+
+    if (object.isLine()) {
+        paintLine(painter, object, outline);
+        painter->restore();
+        return;
+    }
+
+    if (hasFill) {
+        if (object.fillEnd.alpha() > 0) {
+            fillWithGradient(painter, contours, RectF(0.0, 0.0, width, height), fill, fillEnd, object.gradientAngle);
+        } else {
+            painter->fillPath(pathOf(contours, true), Brush(fill));
+        }
+    }
+
+    if (object.type == PageObject::Type::Image) {
+        paintImage(painter, object.image, RectF(0.0, 0.0, width, height));
+    }
+
+    if (hasOutline) {
+        painter->setBrush(Brush(BrushStyle::NoBrush));
+        painter->strokePath(pathOf(contours, false), penOf(object, outline));
+    }
+
+    if (object.canHaveText() && options.withText) {
+        paintText(painter, object, options.pageNumber);
+    }
+
+    painter->restore();
+}
+
+static bool isOnPage(const PageObject& object, int page)
+{
+    return object.page == page || object.page == PageObject::EVERY_PAGE;
+}
+
+void rendering::score::paintPageBackground(Painter* painter, const Score* score, int page, const RectF& pageRect)
+{
+    if (!score->isLayoutMode(LayoutMode::PAGE)) {
+        return;
+    }
+    // The one of the page, or else the one of every page
+    const PageObject* background = nullptr;
+    for (const PageObject& object : score->pageObjects()) {
+        if (object.type == PageObject::Type::Background && isOnPage(object, page) && (!background || object.page == page)) {
+            background = &object;
+        }
+    }
+    if (background) {
+        PageObjectPaintOptions options;
+        options.pageRect = pageRect;
+        painter->save();
+        paintPageObject(painter, *background, options);
+        painter->restore();
     }
 }
 
@@ -101,10 +459,16 @@ void rendering::score::paintPageObjects(Painter* painter, const Score* score, in
         return;
     }
 
+    PageObjectPaintOptions options;
+    options.pageNumber = page + 1 + score->pageNumberOffset();
+
     painter->save();
-    for (const PageObject& object : score->pageObjects()) {
-        if (object.page == page && object.behind == behind) {
-            paintPageObject(painter, object);
+    const std::vector<PageObject>& objects = score->pageObjects();
+    for (size_t i = 0; i < objects.size(); ++i) {
+        const PageObject& object = objects[i];
+        if (object.type != PageObject::Type::Background && isOnPage(object, page) && object.behind == behind) {
+            options.withText = int(i) != score->editedPageObject();
+            paintPageObject(painter, object, options);
         }
     }
     painter->restore();

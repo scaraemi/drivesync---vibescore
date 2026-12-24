@@ -149,6 +149,7 @@ void Paint::paintScore(Painter* painter, Score* score, const IScoreRenderer::Sco
             }
 
             std::vector<EngravingItem*> elements = page->items(drawRect.translated(-pagePos));
+            paintPageBackground(painter, score, pi, pageRect);
             paintPageObjects(painter, score, pi, true /*behind*/);
             paintItems(*painter, elements, opt);
             paintPageObjects(painter, score, pi, false /*behind*/);

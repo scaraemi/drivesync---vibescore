@@ -207,9 +207,16 @@ public:
     //! The instruments shown in the block: ids of the parts, separated by commas. Empty: all
     const String& freeBlockParts() const { return m_freeBlockParts; }
     void setFreeBlockParts(const String& parts) { m_freeBlockParts = parts; }
+    //! Moved together with the blocks and the page objects of the same group. 0: alone
+    int freeBlockGroup() const { return m_freeBlockGroup; }
+    void setFreeBlockGroup(int v) { m_freeBlockGroup = v; }
     //! Without measures: the horizontal position is the time
     bool freeBlockTime() const { return m_freeBlockTime; }
     void setFreeBlockTime(bool v) { m_freeBlockTime = v; }
+
+    //! Where the user has moved the instrument names of the system that starts here: see InstrumentName::userOffset
+    const String& instrumentNameOffsets() const { return m_instrumentNameOffsets; }
+    void setInstrumentNameOffsets(const String& offsets) { m_instrumentNameOffsets = offsets; }
 
     //! The measure that keeps the data (not this one, if this is a multimeasure rest)
     const MeasureBase* freeBlockDataMeasure() const;
@@ -235,6 +242,8 @@ private:
     double m_freeBlockWidth = 0.0;        // mm
     String m_freeBlockParts;
     bool m_freeBlockTime = false;
+    int m_freeBlockGroup = 0;
+    String m_instrumentNameOffsets;
 };
 
 //---------------------------------------------------------

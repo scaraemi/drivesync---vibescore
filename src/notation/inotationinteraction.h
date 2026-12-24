@@ -35,7 +35,9 @@ class QInputMethodEvent;
 
 namespace mu::engraving {
 struct FreeBlock;
+struct FreeBlockCopy;
 struct PageObject;
+class InstrumentName;
 }
 
 namespace mu::notation {
@@ -242,6 +244,10 @@ public:
     virtual void removeFreeBlock(const mu::engraving::System* system) = 0;
     virtual Fraction moveFreeBlockToPage(const mu::engraving::System* system, const mu::engraving::Page* page, const muse::PointF& pos) = 0;
     virtual Fraction duplicateFreeBlock(const mu::engraving::System* system, const muse::PointF& pos) = 0;
+    virtual mu::engraving::FreeBlockCopy copyFreeBlock(const mu::engraving::System* system) = 0;
+    virtual Fraction pasteFreeBlock(const mu::engraving::Page* page, const mu::engraving::FreeBlockCopy& copy) = 0;
+    virtual void setFreeBlockGroup(const mu::engraving::System* system, int group) = 0;
+    virtual void moveInstrumentName(mu::engraving::InstrumentName* name, const muse::PointF& offset) = 0;
     virtual void setFreeBlockParts(const mu::engraving::System* system, const muse::String& parts) = 0;
     virtual void setFreeBlockTime(const mu::engraving::System* system, bool freeTime) = 0;
     virtual void addBlankPage(const mu::engraving::Page* after) = 0;

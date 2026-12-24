@@ -267,6 +267,33 @@ FocusScope {
                         onClicked: notationView.arrangeBlocks = !notationView.arrangeBlocks
                     }
 
+                    Loader {
+                        id: pageTextLoader
+
+                        active: Boolean(notationView.blocksTool) && notationView.blocksTool.textEditing
+
+                        sourceComponent: PageTextEditor {
+                            tool: notationView.blocksTool
+                        }
+
+                        onActiveChanged: {
+                            if (!active) {
+                                fakeNavCtrl.requestActive()
+                                notationView.forceFocusIn()
+                            }
+                        }
+
+                        Connections {
+                            target: notationView
+
+                            function onMatrixChanged() {
+                                if (pageTextLoader.item) {
+                                    (pageTextLoader.item as PageTextEditor).updateGeometry()
+                                }
+                            }
+                        }
+                    }
+
                     ArrangeToolbar {
                         anchors.top: arrangeButton.bottom
                         anchors.topMargin: 6

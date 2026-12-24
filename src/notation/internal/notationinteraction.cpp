@@ -91,6 +91,7 @@
 #include "engraving/dom/utils.h"
 #include "engraving/editing/editchord.h"
 #include "engraving/editing/editpart.h"
+#include "engraving/dom/instrumentname.h"
 #include "engraving/editing/editfreeblocks.h"
 #include "engraving/editing/editsystemlocks.h"
 #include "engraving/editing/splitjoinmeasure.h"
@@ -6165,6 +6166,33 @@ Fraction NotationInteraction::duplicateFreeBlock(const System* system, const Poi
     const Measure* first = EditFreeBlocks::duplicateBlock(score(), system, pos);
     apply();
     return first ? first->tick() : Fraction(-1, 1);
+}
+
+FreeBlockCopy NotationInteraction::copyFreeBlock(const System* system)
+{
+    return EditFreeBlocks::copyBlock(score(), system);
+}
+
+Fraction NotationInteraction::pasteFreeBlock(const Page* page, const FreeBlockCopy& copy)
+{
+    startEdit(TranslatableString("undoableAction", "Paste block"));
+    const Measure* first = EditFreeBlocks::pasteBlock(score(), page, copy);
+    apply();
+    return first ? first->tick() : Fraction(-1, 1);
+}
+
+void NotationInteraction::setFreeBlockGroup(const System* system, int group)
+{
+    startEdit(TranslatableString("undoableAction", "Group"));
+    EditFreeBlocks::setGroup(score(), system, group);
+    apply();
+}
+
+void NotationInteraction::moveInstrumentName(InstrumentName* name, const PointF& offset)
+{
+    startEdit(TranslatableString("undoableAction", "Move instrument name"));
+    name->undoChangeProperty(Pid::OFFSET, offset);
+    apply();
 }
 
 void NotationInteraction::setFreeBlockParts(const System* system, const String& parts)

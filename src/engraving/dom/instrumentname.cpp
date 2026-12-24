@@ -55,7 +55,7 @@ static const ElementStyle shortInstrumentStyle {
 InstrumentName::InstrumentName(System* s)
     : TextBase(ElementType::INSTRUMENT_NAME, s, TextStyleType::INSTRUMENT_LONG, ElementFlag::NOTHING)
 {
-    setFlag(ElementFlag::MOVABLE, false);
+    setFlag(ElementFlag::MOVABLE, true);
     setInstrumentNameType(InstrumentNameType::LONG);
 }
 
@@ -80,6 +80,65 @@ void InstrumentName::setInstrumentNameType(const String& s)
         setInstrumentNameType(InstrumentNameType::LONG);
     } else {
         LOGD("InstrumentName::setSubtype: unknown <%s>", muPrintable(s));
+    }
+}
+
+String InstrumentName::offsetKey() const
+{
+    const std::vector<InstrumentName*>& names = m_sysStaff->instrumentNames;
+    const size_t index = std::find(names.begin(), names.end(), this) - names.begin();
+    return String(u"%1:%2:").arg(String::number(part()->id().toUint64()), String::number(index));
+}
+
+PointF InstrumentName::userOffset() const
+{
+    const MeasureBase* mb = system() && !system()->measures().empty() ? system()->first() : nullptr;
+    if (!mb || !m_sysStaff || !part()) {
+        return PointF();
+    }
+    const String& offsets = mb->freeBlockDataMeasure()->instrumentNameOffsets();
+    if (offsets.empty()) {
+        return PointF();
+    }
+    const String key = offsetKey();
+    for (const String& offset : offsets.split(u',')) {
+        if (offset.startsWith(key)) {
+            const StringList values = offset.split(u':');
+            if (values.size() == 4) {
+                return PointF(values.at(2).toDouble(), values.at(3).toDouble()) * style().spatium();
+            }
+        }
+    }
+    return PointF();
+}
+
+void InstrumentName::undoChangeProperty(Pid id, const PropertyValue& v, PropertyFlags ps)
+{
+    const MeasureBase* mb = system() && !system()->measures().empty() ? system()->first() : nullptr;
+    if (id != Pid::OFFSET || !mb || !m_sysStaff || !part()) {
+        TextBase::undoChangeProperty(id, v, ps);
+        return;
+    }
+
+    MeasureBase* data = const_cast<MeasureBase*>(mb->freeBlockDataMeasure());
+    const PointF offset = (v.value<PointF>() - propertyDefault(Pid::OFFSET).value<PointF>()) / style().spatium();
+    const String key = offsetKey();
+    StringList offsets;
+    for (const String& other : data->instrumentNameOffsets().split(u',')) {
+        if (!other.empty() && !other.startsWith(key)) {
+            offsets << other;
+        }
+    }
+    if (!offset.isNull()) {
+        offsets << key + String::number(offset.x(), 3) + u":" + String::number(offset.y(), 3);
+    }
+    data->undoChangeProperty(Pid::INSTRUMENT_NAME_OFFSETS, offsets.join(u","));
+}
+
+void InstrumentName::endDrag(EditData& ed)
+{
+    if (ed.getData(this)) {
+        undoChangeProperty(Pid::OFFSET, offset(), PropertyFlags::NOSTYLE);
     }
 }
 

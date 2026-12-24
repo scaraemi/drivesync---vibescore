@@ -1067,6 +1067,9 @@ public:
     //! Texts and shapes on the pages, over (or behind) the music
     const std::vector<PageObject>& pageObjects() const { return m_pageObjects; }
     void setPageObjects(const std::vector<PageObject>& objects) { m_pageObjects = objects; }
+    //! The text of this object is being written: the view shows it, not the page. -1: none
+    int editedPageObject() const { return m_editedPageObject; }
+    void setEditedPageObject(int index) { m_editedPageObject = index; }
 
     const SystemLocks* systemLocks() const { return &m_systemLocks; }
     void addSystemLock(const SystemLock* lock);
@@ -1196,6 +1199,7 @@ private:
     std::vector<Staff*> m_systemObjectStaves;
     SystemLocks m_systemLocks;
     std::vector<PageObject> m_pageObjects;
+    int m_editedPageObject = -1;
 
     SpannerMap m_spanner;
     std::set<Spanner*> m_unmanagedSpanner;

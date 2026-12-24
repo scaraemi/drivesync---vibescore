@@ -452,6 +452,10 @@ PropertyValue MeasureBase::getProperty(Pid id) const
         return freeBlockParts();
     case Pid::FREE_BLOCK_TIME:
         return freeBlockTime();
+    case Pid::FREE_BLOCK_GROUP:
+        return freeBlockGroup();
+    case Pid::INSTRUMENT_NAME_OFFSETS:
+        return instrumentNameOffsets();
     default:
         return EngravingItem::getProperty(id);
     }
@@ -491,6 +495,12 @@ bool MeasureBase::setProperty(Pid id, const PropertyValue& value)
     case Pid::FREE_BLOCK_TIME:
         setFreeBlockTime(value.toBool());
         break;
+    case Pid::FREE_BLOCK_GROUP:
+        setFreeBlockGroup(value.toInt());
+        break;
+    case Pid::INSTRUMENT_NAME_OFFSETS:
+        setInstrumentNameOffsets(value.value<String>());
+        break;
     default:
         if (!EngravingItem::setProperty(id, value)) {
             return false;
@@ -525,6 +535,10 @@ PropertyValue MeasureBase::propertyDefault(Pid propertyId) const
         return String();
     case Pid::FREE_BLOCK_TIME:
         return false;
+    case Pid::FREE_BLOCK_GROUP:
+        return 0;
+    case Pid::INSTRUMENT_NAME_OFFSETS:
+        return String();
     default:
         break;
     }

@@ -30,7 +30,14 @@ struct PageObject;
 }
 
 namespace mu::engraving::rendering::score {
+struct PageObjectPaintOptions {
+    int pageNumber = 1;
+    bool withText = true;
+    RectF pageRect; // canvas units: for the backgrounds
+};
+
 //! In page coordinates
-void paintPageObject(muse::draw::Painter* painter, const PageObject& object);
+void paintPageObject(muse::draw::Painter* painter, const PageObject& object, const PageObjectPaintOptions& options);
+void paintPageBackground(muse::draw::Painter* painter, const Score* score, int page, const RectF& pageRect);
 void paintPageObjects(muse::draw::Painter* painter, const Score* score, int page, bool behind);
 }

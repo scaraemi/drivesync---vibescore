@@ -29043,6 +29043,370 @@ If the issue persists, follow the steps at the troubleshooting link below.</sour
         <translation>Pentagramma libero</translation>
     </message>
     <message>
+        <source>Lines and arrows</source>
+        <translation>Linee e frecce</translation>
+    </message>
+    <message>
+        <source>Basic shapes</source>
+        <translation>Forme di base</translation>
+    </message>
+    <message>
+        <source>Block arrows</source>
+        <translation>Frecce piene</translation>
+    </message>
+    <message>
+        <source>Stars and banners</source>
+        <translation>Stelle e nastri</translation>
+    </message>
+    <message>
+        <source>Callouts</source>
+        <translation>Fumetti</translation>
+    </message>
+    <message>
+        <source>Brackets and signs</source>
+        <translation>Parentesi e segni</translation>
+    </message>
+    <message>
+        <source>Colour</source>
+        <translation>Colore</translation>
+    </message>
+    <message>
+        <source>Gradient</source>
+        <translation>Sfumatura</translation>
+    </message>
+    <message>
+        <source>No gradient</source>
+        <translation>Nessuna sfumatura</translation>
+    </message>
+    <message>
+        <source>No colour</source>
+        <translation>Nessun colore</translation>
+    </message>
+    <message>
+        <source>Select and move</source>
+        <translation>Seleziona e sposta</translation>
+    </message>
+    <message>
+        <source>Draw a staff</source>
+        <translation>Disegna un pentagramma</translation>
+    </message>
+    <message>
+        <source>Staff</source>
+        <translation>Pentagramma</translation>
+    </message>
+    <message>
+        <source>Shapes</source>
+        <translation>Forme</translation>
+    </message>
+    <message>
+        <source>Shapes, lines and arrows</source>
+        <translation>Forme, linee e frecce</translation>
+    </message>
+    <message>
+        <source>Paste (Ctrl+V)</source>
+        <translation>Incolla (Ctrl+V)</translation>
+    </message>
+    <message>
+        <source>Page %1 of %2</source>
+        <translation>Pagina %1 di %2</translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation>Pagine</translation>
+    </message>
+    <message>
+        <source>Page %1</source>
+        <translation>Pagina %1</translation>
+    </message>
+    <message>
+        <source>New blank page</source>
+        <translation>Nuova pagina bianca</translation>
+    </message>
+    <message>
+        <source>Duplicate this page</source>
+        <translation>Duplica questa pagina</translation>
+    </message>
+    <message>
+        <source>New page from a template</source>
+        <translation>Nuova pagina da un modello</translation>
+    </message>
+    <message>
+        <source>Go to page</source>
+        <translation>Vai alla pagina</translation>
+    </message>
+    <message>
+        <source>Move this page earlier</source>
+        <translation>Sposta questa pagina prima</translation>
+    </message>
+    <message>
+        <source>Move this page later</source>
+        <translation>Sposta questa pagina dopo</translation>
+    </message>
+    <message>
+        <source>Delete this page</source>
+        <translation>Elimina questa pagina</translation>
+    </message>
+    <message>
+        <source>Page number in the margin</source>
+        <translation>Numero di pagina nel margine</translation>
+    </message>
+    <message>
+        <source>Insert a page number to move</source>
+        <translation>Inserisci un numero di pagina da spostare</translation>
+    </message>
+    <message>
+        <source>Save this page as a template…</source>
+        <translation>Salva questa pagina come modello…</translation>
+    </message>
+    <message>
+        <source>Delete a template</source>
+        <translation>Elimina un modello</translation>
+    </message>
+    <message>
+        <source>Name of the template</source>
+        <translation>Nome del modello</translation>
+    </message>
+    <message>
+        <source>Background</source>
+        <translation>Sfondo</translation>
+    </message>
+    <message>
+        <source>Background of the page</source>
+        <translation>Sfondo della pagina</translation>
+    </message>
+    <message>
+        <source>Image…</source>
+        <translation>Immagine…</translation>
+    </message>
+    <message>
+        <source>No image</source>
+        <translation>Nessuna immagine</translation>
+    </message>
+    <message>
+        <source>On every page</source>
+        <translation>Su ogni pagina</translation>
+    </message>
+    <message>
+        <source>Grid</source>
+        <translation>Griglia</translation>
+    </message>
+    <message>
+        <source>Grid of the page</source>
+        <translation>Griglia della pagina</translation>
+    </message>
+    <message>
+        <source>Show grid</source>
+        <translation>Mostra la griglia</translation>
+    </message>
+    <message>
+        <source>Snap to grid</source>
+        <translation>Aggancia alla griglia</translation>
+    </message>
+    <message>
+        <source>Grid of the music (barlines, beats, staff lines)</source>
+        <translation>Griglia della musica (stanghette, tempi, righe del pentagramma)</translation>
+    </message>
+    <message>
+        <source>Show the grid of the music</source>
+        <translation>Mostra la griglia della musica</translation>
+    </message>
+    <message>
+        <source>Snap to the music</source>
+        <translation>Aggancia alla musica</translation>
+    </message>
+    <message>
+        <source>Hold Alt to place freely</source>
+        <translation>Tieni premuto Alt per non agganciare</translation>
+    </message>
+    <message>
+        <source>Styles</source>
+        <translation>Stili</translation>
+    </message>
+    <message>
+        <source>Ready-made styles</source>
+        <translation>Stili pronti</translation>
+    </message>
+    <message>
+        <source>Outline</source>
+        <translation>Contorno</translation>
+    </message>
+    <message>
+        <source>%1 mm</source>
+        <translation>%1 mm</translation>
+    </message>
+    <message>
+        <source>Exact width</source>
+        <translation>Misura esatta</translation>
+    </message>
+    <message>
+        <source>Solid</source>
+        <translation>Continua</translation>
+    </message>
+    <message>
+        <source>Dash and dot</source>
+        <translation>Tratto e punto</translation>
+    </message>
+    <message>
+        <source>Change shape</source>
+        <translation>Cambia forma</translation>
+    </message>
+    <message>
+        <source>Text style</source>
+        <translation>Stile del testo</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Titolo</translation>
+    </message>
+    <message>
+        <source>Subtitle</source>
+        <translation>Sottotitolo</translation>
+    </message>
+    <message>
+        <source>Heading</source>
+        <translation>Intestazione</translation>
+    </message>
+    <message>
+        <source>Body text</source>
+        <translation>Testo normale</translation>
+    </message>
+    <message>
+        <source>Instruction to the player</source>
+        <translation>Indicazione per chi suona</translation>
+    </message>
+    <message>
+        <source>Tempo</source>
+        <translation>Tempo</translation>
+    </message>
+    <message>
+        <source>Caption</source>
+        <translation>Didascalia</translation>
+    </message>
+    <message>
+        <source>Underline</source>
+        <translation>Sottolineato</translation>
+    </message>
+    <message>
+        <source>Strikethrough</source>
+        <translation>Barrato</translation>
+    </message>
+    <message>
+        <source>Alignment of the text</source>
+        <translation>Allineamento del testo</translation>
+    </message>
+    <message>
+        <source>Align left</source>
+        <translation>Allinea a sinistra</translation>
+    </message>
+    <message>
+        <source>Center</source>
+        <translation>Al centro</translation>
+    </message>
+    <message>
+        <source>Align right</source>
+        <translation>Allinea a destra</translation>
+    </message>
+    <message>
+        <source>Text at the top of the box</source>
+        <translation>Testo in alto nel riquadro</translation>
+    </message>
+    <message>
+        <source>Text in the middle of the box</source>
+        <translation>Testo a metà del riquadro</translation>
+    </message>
+    <message>
+        <source>Text at the bottom of the box</source>
+        <translation>Testo in basso nel riquadro</translation>
+    </message>
+    <message>
+        <source>Effects</source>
+        <translation>Effetti</translation>
+    </message>
+    <message>
+        <source>Transparency, shadow, rotation, position</source>
+        <translation>Trasparenza, ombra, rotazione, posizione</translation>
+    </message>
+    <message>
+        <source>Transparency</source>
+        <translation>Trasparenza</translation>
+    </message>
+    <message>
+        <source>Rotation</source>
+        <translation>Rotazione</translation>
+    </message>
+    <message>
+        <source>Shadow</source>
+        <translation>Ombra</translation>
+    </message>
+    <message>
+        <source>Order</source>
+        <translation>Disposizione</translation>
+    </message>
+    <message>
+        <source>Align, distribute, order, group</source>
+        <translation>Allinea, distribuisci, ordina, raggruppa</translation>
+    </message>
+    <message>
+        <source>Align to the center</source>
+        <translation>Allinea al centro</translation>
+    </message>
+    <message>
+        <source>Align to the top</source>
+        <translation>Allinea in alto</translation>
+    </message>
+    <message>
+        <source>Align to the middle</source>
+        <translation>Allinea a metà</translation>
+    </message>
+    <message>
+        <source>Align to the bottom</source>
+        <translation>Allinea in basso</translation>
+    </message>
+    <message>
+        <source>Distribute horizontally</source>
+        <translation>Distribuisci in orizzontale</translation>
+    </message>
+    <message>
+        <source>Distribute vertically</source>
+        <translation>Distribuisci in verticale</translation>
+    </message>
+    <message>
+        <source>Bring to front</source>
+        <translation>Porta in primo piano</translation>
+    </message>
+    <message>
+        <source>Bring forward</source>
+        <translation>Porta avanti</translation>
+    </message>
+    <message>
+        <source>Send backward</source>
+        <translation>Porta indietro</translation>
+    </message>
+    <message>
+        <source>Send to back</source>
+        <translation>Porta in fondo</translation>
+    </message>
+    <message>
+        <source>Group (Ctrl+G)</source>
+        <translation>Raggruppa (Ctrl+G)</translation>
+    </message>
+    <message>
+        <source>Ungroup (Ctrl+Shift+G)</source>
+        <translation>Separa (Ctrl+Maiusc+G)</translation>
+    </message>
+    <message>
+        <source>Copy (Ctrl+C)</source>
+        <translation>Copia (Ctrl+C)</translation>
+    </message>
+    <message>
+        <source>More colours…</source>
+        <translation>Altri colori…</translation>
+    </message>
+    <message>
+        <source>Images</source>
+        <translation>Immagini</translation>
+    </message>
+    <message>
         <source>Select, move, or draw a staff on blank paper</source>
         <translation>Seleziona, sposta o disegna un pentagramma sul foglio vuoto</translation>
     </message>
@@ -39656,6 +40020,22 @@ fallita: %2</translation>
     <message>
         <source>Arrange blocks</source>
         <translation>Disponi pentagrammi</translation>
+    </message>
+    <message>
+        <source>Page number</source>
+        <translation>Numero di pagina</translation>
+    </message>
+    <message>
+        <source>Paste block</source>
+        <translation>Incolla blocco</translation>
+    </message>
+    <message>
+        <source>Group</source>
+        <translation>Raggruppa</translation>
+    </message>
+    <message>
+        <source>Move instrument name</source>
+        <translation>Sposta il nome dello strumento</translation>
     </message>
     <message>
         <source>Add block</source>

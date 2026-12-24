@@ -169,6 +169,8 @@ qt_add_qml_module(notationscene_qml
         styledialog/tupletcenteringselectormodel.h
         styledialog/voltaspagemodel.cpp
         styledialog/voltaspagemodel.h
+        pageobjectpreview.cpp
+        pageobjectpreview.h
         timelineview.cpp
         timelineview.h
 
@@ -197,7 +199,11 @@ qt_add_qml_module(notationscene_qml
         internal/NotationSwitchPanel.qml
         internal/NotationSwitchScrollArrowButton.qml
         internal/AnalysisOverlay.qml
+        internal/ArrangeColorButton.qml
+        internal/ArrangeColorPalette.qml
+        internal/ArrangeShapesPopup.qml
         internal/ArrangeToolbar.qml
+        internal/PageTextEditor.qml
         internal/AnalysisPropertiesPanel.qml
         internal/NoteInputBarActionDelegate.qml
         internal/NoteInputBarCustomisePopup.qml

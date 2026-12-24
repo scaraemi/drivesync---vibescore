@@ -267,7 +267,7 @@ void Writer::write(Score* score, XmlWriter& xml, WriteContext& ctx, compat::Writ
     hook.onWriteExcerpts302(score, xml, ctx);
 
     if (!ctx.shouldWriteRange()) {
-        writePageObjects(score, xml);
+        writePageObjects(score->pageObjects(), xml);
     }
     TWrite::writeSystemLocks(score, xml);
     TWrite::writeSystemDividers(score, xml, ctx);

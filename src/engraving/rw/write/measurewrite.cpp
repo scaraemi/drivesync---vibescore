@@ -74,7 +74,9 @@ void MeasureWrite::writeMeasure(const Measure* measure, XmlWriter& xml, WriteCon
             TWrite::writeProperty(measure, xml, Pid::FREE_BLOCK_WIDTH);
             TWrite::writeProperty(measure, xml, Pid::FREE_BLOCK_PARTS);
             TWrite::writeProperty(measure, xml, Pid::FREE_BLOCK_TIME);
+            TWrite::writeProperty(measure, xml, Pid::FREE_BLOCK_GROUP);
         }
+        TWrite::writeProperty(measure, xml, Pid::INSTRUMENT_NAME_OFFSETS);
     }
     MStaff* mstaff = measure->m_mstaves[staff];
     if (mstaff->measureNumber() && !mstaff->measureNumber()->generated()) {

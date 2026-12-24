@@ -23,6 +23,7 @@
 #include <gtest/gtest.h>
 
 #include "engraving/dom/chord.h"
+#include "engraving/dom/instrumentname.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/note.h"
 #include "engraving/dom/part.h"
@@ -30,6 +31,8 @@
 #include "engraving/dom/page.h"
 #include "engraving/dom/system.h"
 #include "engraving/editing/editfreeblocks.h"
+#include "engraving/rw/pageobjectsrw.h"
+#include "engraving/rw/xmlreader.h"
 
 #include "utils/scorerw.h"
 
@@ -407,17 +410,37 @@ TEST_F(Engraving_FreeBlocksTests, partsAndObjects)
     text.type = PageObject::Type::Text;
     text.page = 1;
     text.rect = RectF(10, 20, 60, 12);
-    text.text = u"two\nlines < & >";
+    PageText::Run plain;
+    plain.text = u"two ";
+    PageText::Run styled;
+    styled.text = u"styles < & >";
+    styled.font = u"FreeSans";
+    styled.size = 21.5;
+    styled.bold = true;
+    styled.underline = true;
+    styled.color = Color(10, 20, 200);
+    text.text.verticalAlign = 1;
+    text.text.paragraphs = { { 1, { plain, styled } }, { 2, { plain } } };
     text.fill = Color(255, 200, 0, 128);
-    text.bold = true;
+    text.rotation = 30;
+    text.group = 4;
     PageObject arrow;
-    arrow.type = PageObject::Type::Arrow;
+    arrow.type = PageObject::Type::Line;
+    arrow.shape = u"curve";
+    arrow.endHead = PageObject::ArrowHead::Open;
+    arrow.dash = 2;
+    arrow.lineWidth = 0.05;
     arrow.rect = RectF(50, 60, -20, 30);
     arrow.behind = true;
     PageObject pen;
     pen.type = PageObject::Type::Pen;
     pen.points = { PointF(0, 0), PointF(0.5, 1), PointF(1, 0.25) };
-    edit([&] { EditFreeBlocks::setPageObjects(m_score, { text, arrow, pen }); });
+    PageObject image;
+    image.type = PageObject::Type::Image;
+    image.page = PageObject::EVERY_PAGE;
+    const std::vector<uint8_t> bytes { 0, 255, 1, 128, 7, 9, 200 };
+    image.image = muse::ByteArray(bytes.data(), bytes.size());
+    edit([&] { EditFreeBlocks::setPageObjects(m_score, { text, arrow, pen, image }); });
 
     const String fileName(u"freeblocks-objects.mscx");
     ASSERT_TRUE(ScoreRW::saveScore(m_score, fileName));
@@ -425,18 +448,123 @@ TEST_F(Engraving_FreeBlocksTests, partsAndObjects)
     ASSERT_TRUE(read);
     EXPECT_EQ(read->systems().at(1)->first()->freeBlockParts(), partId);
     EXPECT_TRUE(read->systems().at(1)->first()->freeBlockTime());
-    ASSERT_EQ(read->pageObjects().size(), 3u);
+    ASSERT_EQ(read->pageObjects().size(), 4u);
     const PageObject& t = read->pageObjects().at(0);
-    EXPECT_EQ(t.text, text.text);
+    EXPECT_TRUE(t.text == text.text);
+    EXPECT_EQ(t.rotation, 30);
+    EXPECT_EQ(t.group, 4);
     EXPECT_EQ(t.page, 1);
-    EXPECT_TRUE(t.bold);
     EXPECT_EQ(t.fill, text.fill);
-    EXPECT_EQ(read->pageObjects().at(1).type, PageObject::Type::Arrow);
+    EXPECT_EQ(read->pageObjects().at(1).type, PageObject::Type::Line);
+    EXPECT_EQ(read->pageObjects().at(1).endHead, PageObject::ArrowHead::Open);
+    EXPECT_EQ(read->pageObjects().at(1).shape, u"curve");
+    EXPECT_NEAR(read->pageObjects().at(1).lineWidth, 0.05, 0.0001);
     EXPECT_NEAR(read->pageObjects().at(1).rect.width(), -20, 0.001);
     EXPECT_TRUE(read->pageObjects().at(1).behind);
     EXPECT_EQ(read->pageObjects().at(2).points.size(), 3u);
+    EXPECT_EQ(read->pageObjects().at(3).page, PageObject::EVERY_PAGE);
+    ASSERT_EQ(read->pageObjects().at(3).image.size(), bytes.size());
+    EXPECT_TRUE(read->pageObjects().at(3).image == image.image);
     delete read;
 
     m_score->undoRedo(true, nullptr);
     EXPECT_TRUE(m_score->pageObjects().empty());
+}
+
+//! The names of the parts are made again with every layout: their places are kept by the measures
+TEST_F(Engraving_FreeBlocksTests, instrumentNames)
+{
+    auto nameOf = [](const Score* score, size_t system) -> InstrumentName* {
+        const System* s = score->systems().at(system);
+        return s->staff(0)->instrumentNames.empty() ? nullptr : s->staff(0)->instrumentNames.front();
+    };
+
+    m_score->style().set(Sid::hideInstrumentNameIfOneInstrument, false);
+    m_score->parts().front()->setLongName(u"Violino");
+    m_score->parts().front()->setShortName(u"Vl.");
+    m_score->doLayout();
+
+    ASSERT_TRUE(nameOf(m_score, 0));
+    ASSERT_TRUE(nameOf(m_score, 1));
+    const PointF before = nameOf(m_score, 0)->pagePos();
+    const PointF other = nameOf(m_score, 1)->pagePos();
+    const double x = m_score->systems().at(0)->firstMeasure()->pagePos().x();
+    const PointF move(-20.0, 35.0);
+
+    edit([&] {
+        InstrumentName* name = nameOf(m_score, 0);
+        name->undoChangeProperty(Pid::OFFSET, name->offset() + move, PropertyFlags::NOSTYLE);
+    });
+    auto expectMoved = [&](const Score* score) {
+        ASSERT_TRUE(nameOf(score, 0));
+        EXPECT_NEAR(nameOf(score, 0)->pagePos().x(), before.x() + move.x(), 0.1);
+        EXPECT_NEAR(nameOf(score, 0)->pagePos().y(), before.y() + move.y(), 0.1);
+        EXPECT_NEAR(nameOf(score, 1)->pagePos().y(), other.y(), 0.1);
+        EXPECT_NEAR(score->systems().at(0)->firstMeasure()->pagePos().x(), x, 0.1); // the music stays
+    };
+    expectMoved(m_score);
+    m_score->doLayout();
+    expectMoved(m_score);
+
+    const String fileName(u"freeblocks-names.mscx");
+    ASSERT_TRUE(ScoreRW::saveScore(m_score, fileName));
+    MasterScore* read = ScoreRW::readScore(fileName, true);
+    ASSERT_TRUE(read);
+    expectMoved(read);
+    delete read;
+
+    m_score->undoRedo(true, nullptr);
+    EXPECT_NEAR(nameOf(m_score, 0)->pagePos().y(), before.y(), 0.1);
+}
+
+TEST_F(Engraving_FreeBlocksTests, copyAndPaste)
+{
+    const size_t systems = m_score->systems().size();
+    const System* source = m_score->systems().at(1);
+    const size_t measures = source->measures().size();
+    edit([&] { EditFreeBlocks::placeBlock(m_score, source, PointF(30, 100), 80); });
+
+    FreeBlockCopy copy = EditFreeBlocks::copyBlock(m_score, m_score->systems().at(1));
+    EXPECT_EQ(copy.lengths.size(), measures);
+    copy.block.pos = PointF(40, 220);
+    edit([&] { ASSERT_TRUE(EditFreeBlocks::pasteBlock(m_score, m_score->pages().front(), copy)); });
+
+    EXPECT_EQ(m_score->systems().size(), systems + 1);
+    const System* pasted = nullptr;
+    for (const System* s : m_score->systems()) {
+        if (s->isFreeBlock() && std::abs(s->y() / DPMM - 220) < 0.01) {
+            pasted = s;
+        }
+    }
+    ASSERT_TRUE(pasted);
+    expectPlace(pasted, 40, 220, 80);
+    EXPECT_EQ(pasted->measures().size(), measures);
+
+    m_score->undoRedo(true, nullptr);
+    EXPECT_EQ(m_score->systems().size(), systems);
+}
+
+//! As written before the shapes had a name and the texts more styles
+TEST_F(Engraving_FreeBlocksTests, readOldObjects)
+{
+    const muse::ByteArray data = muse::ByteArray(
+        "<PageObjects>"
+        "<PageObject type=\"text\" page=\"0\"><rect x=\"19\" y=\"8\" w=\"68\" h=\"9\"/><color r=\"200\" g=\"0\" b=\"0\" a=\"255\"/>"
+        "<lineWidth>0.4</lineWidth><fontSize>14</fontSize><bold>1</bold><italic>0</italic><text>Studio</text></PageObject>"
+        "<PageObject type=\"rectangle\" page=\"0\"><rect x=\"1\" y=\"2\" w=\"3\" h=\"4\"/><lineWidth>1</lineWidth></PageObject>"
+        "<PageObject type=\"arrow\" page=\"1\"><rect x=\"1\" y=\"2\" w=\"3\" h=\"4\"/><lineWidth>1</lineWidth></PageObject>"
+        "</PageObjects>");
+    XmlReader xml(data);
+    ASSERT_TRUE(xml.readNextStartElement());
+    const std::vector<PageObject> objects = readPageObjects(xml);
+    ASSERT_EQ(objects.size(), 3u);
+    ASSERT_EQ(objects.at(0).text.paragraphs.size(), 1u);
+    const PageText::Run& run = objects.at(0).text.paragraphs.front().runs.front();
+    EXPECT_EQ(run.text, u"Studio");
+    EXPECT_EQ(run.size, 14);
+    EXPECT_TRUE(run.bold);
+    EXPECT_EQ(run.color, Color(200, 0, 0));
+    EXPECT_EQ(objects.at(1).type, PageObject::Type::Shape);
+    EXPECT_EQ(objects.at(2).type, PageObject::Type::Line);
+    EXPECT_NE(objects.at(2).endHead, PageObject::ArrowHead::None);
 }

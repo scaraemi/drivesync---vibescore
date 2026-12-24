@@ -251,11 +251,13 @@ void WindowView::showView()
         return;
     }
 
+    //! Drive builds: the screen first. A geometry set while the window still belongs to a screen with another
+    //! scaling is scaled when it changes screen
     const QRect geometry = viewGeometry();
-    m_view->setGeometry(geometry);
-
     QScreen* screen = resolveScreen();
     m_view->setScreen(screen);
+
+    m_view->setGeometry(geometry);
 
     if (m_openPolicies & OpenPolicy::NoActivateFocus) {
         m_view->setFlag(Qt::WindowDoesNotAcceptFocus);
@@ -566,7 +568,17 @@ QRect WindowView::currentScreenGeometry() const
 
 QRect WindowView::viewGeometry() const
 {
-    return QRect(m_globalPos.toPoint(), contentItem()->size().toSize());
+    //! Drive builds: the size that the content asks for, if it asks for one that does not change with the window.
+    //! Its size is the one that the window had the last time, that can come from a screen with another scaling
+    const QQuickItem* item = contentItem();
+    QSize size = item->size().toSize();
+    if (m_view && !m_resizable && item->implicitWidth() > 0.0 && item->implicitHeight() > 0.0) {
+        size = QSizeF(item->implicitWidth(), item->implicitHeight()).toSize();
+    }
+    if (const QScreen* screen = resolveScreen()) {
+        size = size.boundedTo(screen->availableGeometry().size());
+    }
+    return QRect(m_globalPos.toPoint(), size);
 }
 
 void WindowView::updateSize(const QSize& requestedSize)

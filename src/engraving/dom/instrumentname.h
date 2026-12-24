@@ -63,6 +63,14 @@ public:
     double largestStaffSpatium() const;
 
     bool isEditable() const override { return false; }
+
+    //! How much the user has moved it in this system, from where it goes alone. The names are made again with each
+    //! system: this is kept by its first measure, for each part and name: "part:index:x:y", in spaces
+    PointF userOffset() const;
+    void undoChangeProperty(Pid id, const PropertyValue& v, PropertyFlags ps) override;
+    using EngravingObject::undoChangeProperty;
+    void endDrag(EditData&) override;
+
     PropertyValue getProperty(Pid propertyId) const override;
     bool setProperty(Pid propertyId, const PropertyValue&) override;
     PropertyValue propertyDefault(Pid) const override;
@@ -70,6 +78,7 @@ public:
     bool positionRelativeToNoteheadRest() const override { return false; }
 
 private:
+    String offsetKey() const;
 
     InstrumentNameType m_instrumentNameType = InstrumentNameType::LONG;
     int m_layoutPos = 0;

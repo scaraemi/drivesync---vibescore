@@ -169,6 +169,7 @@ public:
     //! "Arrange": while it is on, the pointer and some keys are for the blocks of the page
     void setBlocksTool(FreeBlocksTool* tool);
     bool isBlocksToolActive() const;
+    bool isLeavingStaff(const QKeyEvent* event) const;
     muse::PointF selectionElementPos() const;
 
 private:

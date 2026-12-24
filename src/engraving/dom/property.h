@@ -524,6 +524,8 @@ enum class Pid : short {
     FREE_BLOCK_WIDTH,
     FREE_BLOCK_PARTS,
     FREE_BLOCK_TIME,
+    FREE_BLOCK_GROUP,
+    INSTRUMENT_NAME_OFFSETS,
 
     END
 };

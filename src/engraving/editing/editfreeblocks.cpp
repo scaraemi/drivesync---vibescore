@@ -51,7 +51,8 @@ static MeasureBase* dataMeasure(MeasureBase* mb)
 static FreeBlock blockOf(const MeasureBase* first)
 {
     const MeasureBase* mb = first->freeBlockDataMeasure();
-    return { mb->freeBlockPos(), mb->freeBlockWidth(), mb->freeBlockParts(), mb->freeBlockTime() };
+    return { mb->freeBlockPos(), mb->freeBlockWidth(), mb->freeBlockParts(), mb->freeBlockTime(),
+             mb->freeBlockGroup(), mb->instrumentNameOffsets() };
 }
 
 static void setBlock(MeasureBase* first, const FreeBlock& block)
@@ -61,6 +62,8 @@ static void setBlock(MeasureBase* first, const FreeBlock& block)
     mb->undoChangeProperty(Pid::FREE_BLOCK_WIDTH, block.width);
     mb->undoChangeProperty(Pid::FREE_BLOCK_PARTS, block.parts);
     mb->undoChangeProperty(Pid::FREE_BLOCK_TIME, block.freeTime);
+    mb->undoChangeProperty(Pid::FREE_BLOCK_GROUP, block.group);
+    mb->undoChangeProperty(Pid::INSTRUMENT_NAME_OFFSETS, block.nameOffsets);
 }
 
 static void setPageBreak(MeasureBase* mb, bool v)
@@ -73,7 +76,7 @@ static void setPageBreak(MeasureBase* mb, bool v)
 
 static void makeFree(Score* score, const System* system, const PointF& pos, double width)
 {
-    FreeBlock block = blockOf(system->first());
+    FreeBlock block = ::blockOf(system->first());
     block.pos = pos;
     block.width = width;
 
@@ -248,20 +251,29 @@ void EditFreeBlocks::removeBlock(Score* score, const System* system)
     if (!first->isStartOfSystemLock()) {
         EditSystemLocks::undoAddSystemLock(score, new SystemLock(first, first));
     }
-    setBlock(first, { offPagePos(), 100.0, String(), false });
+    setBlock(first, { offPagePos(), 100.0, String(), false, 0, String() });
 }
 
-//! A block with the same music
-static Measure* copyBlock(Score* score, const System* system, const Page* page, const FreeBlock& block)
+FreeBlock EditFreeBlocks::blockOf(const System* system)
 {
+    return ::blockOf(system->first());
+}
+
+FreeBlockCopy EditFreeBlocks::copyBlock(Score* score, const System* system)
+{
+    FreeBlockCopy copy;
     auto [first, last] = measuresOf(system);
     if (!first || !last) {
-        return nullptr;
+        return copy;
     }
 
-    std::vector<Fraction> lengths;
+    copy.block = ::blockOf(system->first());
+    if (!system->isFreeBlock()) {
+        copy.block.pos = system->pos() / DPMM;
+        copy.block.width = std::max(system->width() / DPMM, MIN_WIDTH);
+    }
     for (const Measure* m = first; m; m = m->nextMeasure()) {
-        lengths.push_back(m->ticks());
+        copy.lengths.push_back(m->ticks());
         if (m == last) {
             break;
         }
@@ -271,33 +283,56 @@ static Measure* copyBlock(Score* score, const System* system, const Page* page, 
     const SelectionFilter filter = score->selectionFilter();
     score->selectionFilter() = SelectionFilter();
     selectMeasures(score, first, last);
-    const muse::ByteArray music = score->selection().mimeData();
+    copy.music = score->selection().mimeData();
     score->deselectAll();
+    score->selectionFilter() = filter;
+    return copy;
+}
+
+Measure* EditFreeBlocks::pasteBlock(Score* score, const Page* page, const FreeBlockCopy& copy)
+{
+    if (copy.lengths.empty()) {
+        return nullptr;
+    }
+
+    FreeBlock block = copy.block;
+    StringList parts; // it can come from another score
+    for (const String& id : block.parts.split(u',')) {
+        for (const Part* part : score->parts()) {
+            if (String::number(part->id().toUint64()) == id) {
+                parts << id;
+            }
+        }
+    }
+    block.parts = parts.join(u",");
 
     FreeBlock newBlock = block;
     newBlock.freeTime = false; // the lengths are set here
-    Measure* newFirst = EditFreeBlocks::addBlock(score, page, newBlock, int(lengths.size()));
-    if (newFirst) {
-        Measure* m = newFirst;
-        for (const Fraction& length : lengths) {
-            if (m->ticks() != length) {
-                m->adjustToLen(length);
-            }
-            m = m->nextMeasure();
-        }
-        setBlock(newFirst, block);
-
-        Segment* segment = newFirst->first(SegmentType::ChordRest);
-        if (segment && !music.empty()) {
-            XmlReader xml(music);
-            score->pasteStaff(xml, segment, 0);
-            score->selection().updateSelectedElements(); // the paste leaves a range to select later: not in the next edit
-        }
-        score->deselectAll();
+    Measure* first = addBlock(score, page, newBlock, int(copy.lengths.size()));
+    if (!first) {
+        return nullptr;
     }
 
+    Measure* m = first;
+    for (const Fraction& length : copy.lengths) {
+        if (m->ticks() != length) {
+            m->adjustToLen(length);
+        }
+        m = m->nextMeasure();
+    }
+    setBlock(first, block);
+
+    const SelectionFilter filter = score->selectionFilter();
+    score->selectionFilter() = SelectionFilter();
+    Segment* segment = first->first(SegmentType::ChordRest);
+    if (segment && !copy.music.empty()) {
+        XmlReader xml(copy.music);
+        score->pasteStaff(xml, segment, 0);
+        score->selection().updateSelectedElements(); // the paste leaves a range to select later: not in the next edit
+    }
+    score->deselectAll();
     score->selectionFilter() = filter;
-    return newFirst;
+    return first;
 }
 
 Measure* EditFreeBlocks::moveToPage(Score* score, const System* system, const Page* page, const PointF& pos)
@@ -309,9 +344,9 @@ Measure* EditFreeBlocks::moveToPage(Score* score, const System* system, const Pa
     freezePage(score, system->page());
     freezePage(score, page);
 
-    FreeBlock block = blockOf(system->first());
-    block.pos = pos;
-    Measure* first = copyBlock(score, system, page, block);
+    FreeBlockCopy copy = copyBlock(score, system);
+    copy.block.pos = pos;
+    Measure* first = pasteBlock(score, page, copy);
     if (first) {
         removeBlock(score, system);
     }
@@ -325,15 +360,23 @@ Measure* EditFreeBlocks::duplicateBlock(Score* score, const System* system, cons
     }
 
     freezePage(score, system->page());
-    FreeBlock block = blockOf(system->first());
-    block.pos = pos;
-    return copyBlock(score, system, system->page(), block);
+    FreeBlockCopy copy = copyBlock(score, system);
+    copy.block.pos = pos;
+    return pasteBlock(score, system->page(), copy);
+}
+
+void EditFreeBlocks::setGroup(Score* score, const System* system, int group)
+{
+    freezePage(score, system->page());
+    FreeBlock block = ::blockOf(system->first());
+    block.group = group;
+    setBlock(system->first(), block);
 }
 
 void EditFreeBlocks::setParts(Score* score, const System* system, const String& parts)
 {
     freezePage(score, system->page());
-    FreeBlock block = blockOf(system->first());
+    FreeBlock block = ::blockOf(system->first());
     block.parts = parts;
     setBlock(system->first(), block);
 }
@@ -341,7 +384,7 @@ void EditFreeBlocks::setParts(Score* score, const System* system, const String& 
 void EditFreeBlocks::setFreeTime(Score* score, const System* system, bool freeTime)
 {
     freezePage(score, system->page());
-    FreeBlock block = blockOf(system->first());
+    FreeBlock block = ::blockOf(system->first());
     block.freeTime = freeTime;
     setBlock(system->first(), block);
 }
@@ -362,7 +405,7 @@ Measure* EditFreeBlocks::addPage(Score* score, const Page* page)
     }
     setPageBreak(lastOfPage, true);
     EditSystemLocks::undoAddSystemLock(score, new SystemLock(first, first));
-    setBlock(first, { offPagePos(), 100.0, String(), false });
+    setBlock(first, { offPagePos(), 100.0, String(), false, 0 });
 
     // The objects of the next pages go with them
     std::vector<PageObject> objects = score->pageObjects();
@@ -440,7 +483,7 @@ void EditFreeBlocks::onMeasureInserted(Score* score, Measure* measure)
     // Before the first measure of a block: this is the first now
     MeasureBase* next = measure->next();
     if (next && next->isStartOfFreeBlock()) {
-        const FreeBlock block = blockOf(next);
+        const FreeBlock block = ::blockOf(next);
         MeasureBase* last = next->systemLock()->endMB();
         setBlock(next, FreeBlock());
         EditSystemLocks::makeIntoSystem(score, measure, last);
@@ -463,7 +506,7 @@ void EditFreeBlocks::onRemoveMeasures(Score* score, MeasureBase* first, MeasureB
     if (lastLock && lastLock->endMB() != last && lastLock->startMB()->isStartOfFreeBlock()
         && lastLock->startMB()->isAfterOrEqual(first)) {
         if (MeasureBase* newStart = last->nextMeasure()) {
-            setBlock(newStart, blockOf(lastLock->startMB()));
+            setBlock(newStart, ::blockOf(lastLock->startMB()));
         }
     }
 

@@ -24,6 +24,7 @@
 #include <gmock/gmock.h>
 
 #include "notation/inotationinteraction.h"
+#include "engraving/editing/editfreeblocks.h"
 
 namespace mu::notation {
 class NotationInteractionMock : public INotationInteraction
@@ -194,6 +195,10 @@ public:
     MOCK_METHOD(void, removeFreeBlock, (const mu::engraving::System*), (override));
     MOCK_METHOD(Fraction, moveFreeBlockToPage, (const mu::engraving::System*, const mu::engraving::Page*, const muse::PointF&), (override));
     MOCK_METHOD(Fraction, duplicateFreeBlock, (const mu::engraving::System*, const muse::PointF&), (override));
+    MOCK_METHOD(mu::engraving::FreeBlockCopy, copyFreeBlock, (const mu::engraving::System*), (override));
+    MOCK_METHOD(Fraction, pasteFreeBlock, (const mu::engraving::Page*, const mu::engraving::FreeBlockCopy&), (override));
+    MOCK_METHOD(void, setFreeBlockGroup, (const mu::engraving::System*, int), (override));
+    MOCK_METHOD(void, moveInstrumentName, (mu::engraving::InstrumentName*, const muse::PointF&), (override));
     MOCK_METHOD(void, setFreeBlockParts, (const mu::engraving::System*, const muse::String&), (override));
     MOCK_METHOD(void, setFreeBlockTime, (const mu::engraving::System*, bool), (override));
     MOCK_METHOD(void, addBlankPage, (const mu::engraving::Page*), (override));
