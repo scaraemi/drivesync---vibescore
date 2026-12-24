@@ -240,6 +240,10 @@ public:
     void makeIntoSystem() override;
     void applySystemLock() override;
 
+    void placeFreeBlock(const mu::engraving::System* system, const muse::PointF& pos, double width) override;
+    Fraction addFreeBlock(const muse::PointF& pos, double width, int measuresCount) override;
+    void removeFreeBlock(const mu::engraving::System* system) override;
+
     void addRemoveSystemLocks(AddRemoveSystemLockType intervalType, int interval = 0) override;
     bool transpose(const TransposeOptions& options) override;
     void swapVoices(voice_idx_t voiceIndex1, voice_idx_t voiceIndex2) override;

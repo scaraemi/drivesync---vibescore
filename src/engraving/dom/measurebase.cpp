@@ -444,6 +444,10 @@ PropertyValue MeasureBase::getProperty(Pid id) const
         return noOffset();
     case Pid::IRREGULAR:
         return irregular();
+    case Pid::FREE_BLOCK_POS:
+        return freeBlockPos();
+    case Pid::FREE_BLOCK_WIDTH:
+        return freeBlockWidth();
     default:
         return EngravingItem::getProperty(id);
     }
@@ -471,6 +475,12 @@ bool MeasureBase::setProperty(Pid id, const PropertyValue& value)
     case Pid::IRREGULAR:
         setIrregular(value.toBool());
         break;
+    case Pid::FREE_BLOCK_POS:
+        setFreeBlockPos(value.value<PointF>());
+        break;
+    case Pid::FREE_BLOCK_WIDTH:
+        setFreeBlockWidth(value.toDouble());
+        break;
     default:
         if (!EngravingItem::setProperty(id, value)) {
             return false;
@@ -497,6 +507,10 @@ PropertyValue MeasureBase::propertyDefault(Pid propertyId) const
     case Pid::REPEAT_START:
     case Pid::REPEAT_JUMP:
         return false;
+    case Pid::FREE_BLOCK_POS:
+        return PointF();
+    case Pid::FREE_BLOCK_WIDTH:
+        return 0.0;
     default:
         break;
     }
@@ -726,6 +740,19 @@ bool MeasureBase::isStartOfSystemLock() const
 {
     const SystemLock* lock = score()->systemLocks()->lockStartingAt(this);
     return lock != nullptr;
+}
+
+const MeasureBase* MeasureBase::freeBlockDataMeasure() const
+{
+    if (isMeasure() && toMeasure(this)->isMMRest()) {
+        return toMeasure(this)->mmRestFirst();
+    }
+    return this;
+}
+
+bool MeasureBase::isStartOfFreeBlock() const
+{
+    return freeBlockDataMeasure()->freeBlockWidth() > 0.0 && isStartOfSystemLock();
 }
 
 bool MeasureBase::isEndOfSystemLock() const

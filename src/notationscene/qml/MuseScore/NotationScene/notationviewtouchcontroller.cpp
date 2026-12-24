@@ -268,7 +268,7 @@ void NotationViewTouchController::onTap(const QPointF& pos)
 
 void NotationViewTouchController::onLongPressTimeout()
 {
-    if (m_input->isAnalysisActive()) {
+    if (m_input->isAnalysisActive() || m_input->isBlocksToolActive()) {
         return; // no context menu while drawing on the score
     }
 

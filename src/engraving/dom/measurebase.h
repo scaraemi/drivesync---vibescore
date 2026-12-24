@@ -197,6 +197,18 @@ public:
     bool isStartOfSystemLock() const;
     bool isEndOfSystemLock() const;
 
+    //! Free block: a locked system that the user puts anywhere on the page, with a width of its own (page view only).
+    //! The data is kept by its first measure, in millimetres from the top left corner of the page (y: top staff line).
+    //! Width 0: not a free block, the system is in the normal flow of the page.
+    PointF freeBlockPos() const { return m_freeBlockPos; }
+    void setFreeBlockPos(const PointF& p) { m_freeBlockPos = p; }
+    double freeBlockWidth() const { return m_freeBlockWidth; }
+    void setFreeBlockWidth(double w) { m_freeBlockWidth = w; }
+
+    //! The measure that keeps the data (not this one, if this is a multimeasure rest)
+    const MeasureBase* freeBlockDataMeasure() const;
+    bool isStartOfFreeBlock() const;
+
 protected:
     MeasureBase(const ElementType& type, System* system = 0);
     MeasureBase(const MeasureBase&);
@@ -212,6 +224,9 @@ private:
     Fraction m_tick = Fraction(0, 1);
     int m_no = 0;                         // Measure number, counting from zero
     int m_noOffset = 0;                   // Offset to measure number
+
+    PointF m_freeBlockPos;                // mm
+    double m_freeBlockWidth = 0.0;        // mm
 };
 
 //---------------------------------------------------------

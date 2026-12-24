@@ -21,6 +21,8 @@
  */
 #include "notationviewinputcontroller.h"
 
+#include "freeblockstool.h"
+
 #include <set>
 
 #include <QApplication>
@@ -667,6 +669,16 @@ bool NotationViewInputController::isAnalysisActive() const
     return analysisService() && analysisService()->isActive();
 }
 
+void NotationViewInputController::setBlocksTool(FreeBlocksTool* tool)
+{
+    m_blocksTool = tool;
+}
+
+bool NotationViewInputController::isBlocksToolActive() const
+{
+    return m_blocksTool && m_blocksTool->isActive() && !m_readonly;
+}
+
 void NotationViewInputController::mousePressEvent(QMouseEvent* event)
 {
     if (isAnalysisActive()) {
@@ -681,6 +693,15 @@ void NotationViewInputController::mousePressEvent(QMouseEvent* event)
 
     PointF logicPos = m_view->toLogical(event->pos());
     Qt::MouseButton button = event->button();
+
+    if (isBlocksToolActive() && button != Qt::MiddleButton) {
+        m_mouseDownInfo.dragAction = MouseDownInfo::Nothing;
+        if (button == Qt::LeftButton) {
+            m_blocksTool->pointerPress(logicPos);
+        }
+        event->accept();
+        return;
+    }
 
     m_mouseDownInfo = {
         /*.dragAction =*/ MouseDownInfo::Other,
@@ -1093,6 +1114,11 @@ void NotationViewInputController::mouseMoveEvent(QMouseEvent* event)
         return;
     }
 
+    if (isBlocksToolActive() && m_blocksTool->isPointerDown()) {
+        m_blocksTool->pointerMove(m_view->toLogical(event->pos()), event->modifiers());
+        return;
+    }
+
     if (m_mouseDownInfo.dragAction == MouseDownInfo::Nothing) {
         return;
     }
@@ -1245,6 +1271,11 @@ void NotationViewInputController::mouseReleaseEvent(QMouseEvent* event)
         return;
     }
 
+    if (isBlocksToolActive() && m_blocksTool->isPointerDown()) {
+        m_blocksTool->pointerRelease(m_view->toLogical(event->pos()));
+        return;
+    }
+
     if (m_mouseDownInfo.dragAction == MouseDownInfo::Nothing) {
         return;
     }
@@ -1363,6 +1394,12 @@ void NotationViewInputController::mouseDoubleClickEvent(QMouseEvent* event)
 {
     if (isAnalysisActive()) {
         return; // not an edit of the score
+    }
+
+    if (isBlocksToolActive()) {
+        m_blocksTool->doubleClick(m_view->toLogical(event->pos()));
+        event->accept();
+        return;
     }
 
     if (m_view->isNoteEnterMode()) {
@@ -1507,6 +1544,10 @@ bool NotationViewInputController::shortcutOverrideEvent(QKeyEvent* event)
         }
     }
 
+    if (isBlocksToolActive() && m_blocksTool->acceptsKey(key)) {
+        return true;
+    }
+
     const bool editTextKeysFound = key == Qt::Key_Return || key == Qt::Key_Enter;
     if (editTextKeysFound && startTextEditingAllowed()) {
         return true;
@@ -1530,6 +1571,11 @@ bool NotationViewInputController::shortcutOverrideEvent(QKeyEvent* event)
 void NotationViewInputController::keyPressEvent(QKeyEvent* event)
 {
     if (isAnalysisActive() && analysisService()->keyPress(event->key(), event->modifiers())) {
+        event->accept();
+        return;
+    }
+
+    if (isBlocksToolActive() && m_blocksTool->keyPress(event->key(), event->modifiers())) {
         event->accept();
         return;
     }
@@ -1933,8 +1979,8 @@ void NotationViewInputController::setTouchInput(bool touchInput)
 
 bool NotationViewInputController::isTouchDragTarget(const QPointF& viewPos) const
 {
-    // Analysis: one finger draws (two fingers still move and zoom the score)
-    if (isAnalysisActive()) {
+    // Analysis: one finger draws (two fingers still move and zoom the score). The same for the blocks of the page.
+    if (isAnalysisActive() || isBlocksToolActive()) {
         return true;
     }
 

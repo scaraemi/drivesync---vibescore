@@ -29026,6 +29026,18 @@ If the issue persists, follow the steps at the troubleshooting link below.</sour
         <source>MIDI input pitch</source>
         <translation>Intonazione ingresso MIDI</translation>
     </message>
+    <message>
+        <source>Arrange</source>
+        <translation>Disponi</translation>
+    </message>
+    <message>
+        <source>Arrange the staves on the page</source>
+        <translation>Disponi i pentagrammi sulla pagina</translation>
+    </message>
+    <message>
+        <source>Drag a staff to move it, its side handles to resize it, or draw a new one on blank paper</source>
+        <translation>Trascina un pentagramma per spostarlo, le maniglie ai lati per allargarlo, oppure disegnane uno nuovo sul foglio vuoto</translation>
+    </message>
 </context>
 <context>
     <name>notation/add-remove-system-breaks</name>
@@ -39520,6 +39532,18 @@ fallita: %2</translation>
         <location filename="../../src/project/internal/projectmigrator.cpp" line="174"/>
         <source>Migrate project</source>
         <translation>Migra il progetto</translation>
+    </message>
+    <message>
+        <source>Arrange blocks</source>
+        <translation>Disponi pentagrammi</translation>
+    </message>
+    <message>
+        <source>Add block</source>
+        <translation>Aggiungi pentagramma</translation>
+    </message>
+    <message>
+        <source>Remove block</source>
+        <translation>Rimuovi pentagramma</translation>
     </message>
 </context>
 <context>

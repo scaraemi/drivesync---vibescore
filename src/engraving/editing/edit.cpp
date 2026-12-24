@@ -113,6 +113,7 @@
 #include "editspanner.h"
 #include "editstaff.h"
 #include "editstyle.h"
+#include "editfreeblocks.h"
 #include "editsystemlocks.h"
 #include "edittremolo.h"
 #include "editvoicing.h"
@@ -7949,6 +7950,7 @@ void Score::undoRemoveMeasures(Measure* m1, Measure* m2, bool preserveTies, bool
         }
     }
 
+    EditFreeBlocks::onRemoveMeasures(this, m1, m2);
     EditSystemLocks::removeSystemLocksOnRemoveMeasures(this, m1, m2);
 
     undo(new RemoveMeasures(m1, m2, moveStaffTypeChanges));

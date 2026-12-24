@@ -68,6 +68,11 @@ void MeasureWrite::writeMeasure(const Measure* measure, XmlWriter& xml, WriteCon
         TWrite::writeProperty(measure, xml, Pid::USER_STRETCH);
         TWrite::writeProperty(measure, xml, Pid::NO_OFFSET);
         TWrite::writeProperty(measure, xml, Pid::MEASURE_NUMBER_MODE);
+        if (measure->freeBlockWidth() > 0.0) {
+            // Already in mm: writeProperty would take the position for internal units
+            xml.tagPoint("freeBlockPos", measure->freeBlockPos());
+            TWrite::writeProperty(measure, xml, Pid::FREE_BLOCK_WIDTH);
+        }
     }
     MStaff* mstaff = measure->m_mstaves[staff];
     if (mstaff->measureNumber() && !mstaff->measureNumber()->generated()) {

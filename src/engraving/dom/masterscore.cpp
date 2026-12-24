@@ -24,6 +24,7 @@
 #include "io/buffer.h"
 
 #include "compat/writescorehook.h"
+#include "editing/editfreeblocks.h"
 #include "editing/editmeasures.h"
 #include "rw/mscloader.h"
 #include "rw/xmlreader.h"
@@ -560,6 +561,7 @@ MeasureBase* MasterScore::insertMeasure(MeasureBase* beforeMeasure, const Insert
         newMeasure->setTicks(currentTimeSig);
 
         undo(new InsertMeasures(newMeasure, newMeasure, options.moveStaffTypeChanges));
+        EditFreeBlocks::onMeasureInserted(score, newMeasure);
 
         ticks = newMeasure->ticks();
         Measure* measureInsert = nullptr; // insert before

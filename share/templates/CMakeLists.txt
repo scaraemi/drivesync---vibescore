@@ -34,6 +34,7 @@ install(FILES
       DESTINATION ${Mscore_SHARE_NAME}${Mscore_INSTALL_NAME}templates
       )
 install(DIRECTORY
+      01-General/00-Blank_Page
       01-General/01-Treble_Clef
       01-General/02-Bass_Clef
       01-General/03-Grand_Staff

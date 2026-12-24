@@ -27,6 +27,7 @@
 
 #include "score.h"
 
+#include <cfloat>
 #include <cmath>
 #include <map>
 
@@ -1019,7 +1020,37 @@ std::vector<System*> Score::searchSystem(const PointF& pos, const System* prefer
         return systems;
     }
     double y = pos.y() - page->pos().y();    // transform to page relative
-    const std::vector<System*>& sl = page->systems();
+
+    // Free blocks: only near them, because the rest of the page is empty (or has the systems in the normal flow)
+    std::vector<System*> sl;
+    System* nearestBlock = nullptr;
+    double nearestBlockDistance = DBL_MAX;
+    for (System* s : page->systems()) {
+        if (!s->isFreeBlock()) {
+            sl.push_back(s);
+            continue;
+        }
+        if (!s->firstMeasure()) {
+            continue;
+        }
+        const RectF r = s->ldata()->bbox().translated(s->pos());
+        const PointF p = pos - page->pos();
+        const double dx = std::max({ r.left() - p.x(), p.x() - r.right(), 0.0 });
+        const double dy = std::max({ r.top() - p.y(), p.y() - r.bottom(), 0.0 });
+        const double reach = (s == preferredSystem ? 10.0 : 7.0) * style().spatium();
+        if (dx > style().spatium() || dy > reach) {
+            continue;
+        }
+        if (dy < nearestBlockDistance) {
+            nearestBlock = s;
+            nearestBlockDistance = dy;
+        }
+    }
+    if (nearestBlock) {
+        systems.push_back(nearestBlock);
+        return systems;
+    }
+
     double y2;
     size_t n = sl.size();
     for (size_t i = 0; i < n; ++i) {

@@ -520,6 +520,9 @@ enum class Pid : short {
     STAFF_MERGE_MATCHING_RESTS,
     STAFF_REFLECT_TRANSPOSITION,
 
+    FREE_BLOCK_POS,
+    FREE_BLOCK_WIDTH,
+
     END
 };
 

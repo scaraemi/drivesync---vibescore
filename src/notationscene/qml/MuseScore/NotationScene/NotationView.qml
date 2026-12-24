@@ -229,11 +229,42 @@ FocusScope {
 
                     // Analysis: write and draw over the score
                     AnalysisOverlay {
+                        id: analysisOverlay
+
                         anchors.fill: parent
                         visible: !root.publishMode
 
                         navigationSection: navSec
                         navigationOrder: popUpLoader.navigationOrderEnd + 1
+                    }
+
+                    // Arrange: the staves are blocks to move and resize on the page, or to draw on blank paper
+                    FlatButton {
+                        id: arrangeButton
+
+                        anchors.top: parent.top
+                        anchors.topMargin: parent.width < 600 ? 4 : 8
+                        anchors.right: parent.right
+                        anchors.rightMargin: analysisOverlay.switchWidth + (parent.width < 600 ? 4 : 8)
+
+                        visible: !root.publishMode && notationView.canArrangeBlocks && !analysisOverlay.isActive
+                        icon: IconCode.SPLIT_VIEW_HORIZONTAL
+                        text: parent.width < 600 ? "" : qsTrc("notation", "Arrange")
+                        orientation: Qt.Horizontal
+                        accentButton: notationView.arrangeBlocks
+                        toolTipTitle: qsTrc("notation", "Arrange the staves on the page")
+                        toolTipDescription: qsTrc("notation", "Drag a staff to move it, its side handles to resize it, or draw a new one on blank paper")
+
+                        navigation.panel: NavigationPanel {
+                            name: "ArrangeBlocks"
+                            section: navSec
+                            order: analysisOverlay.navigationOrder + 1
+                            direction: NavigationPanel.Horizontal
+                            enabled: arrangeButton.visible
+                        }
+                        navigation.column: 0
+
+                        onClicked: notationView.arrangeBlocks = !notationView.arrangeBlocks
                     }
                 }
 

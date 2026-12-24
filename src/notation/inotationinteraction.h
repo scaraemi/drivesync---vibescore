@@ -230,6 +230,11 @@ public:
     virtual void makeIntoSystem() = 0;
     virtual void applySystemLock() = 0;
 
+    //! Free blocks: systems put anywhere on the page (mm on the page; see engraving EditFreeBlocks)
+    virtual void placeFreeBlock(const mu::engraving::System* system, const muse::PointF& pos, double width) = 0;
+    virtual Fraction addFreeBlock(const muse::PointF& pos, double width, int measuresCount) = 0; // returns its tick
+    virtual void removeFreeBlock(const mu::engraving::System* system) = 0;
+
     virtual void addRemoveSystemLocks(AddRemoveSystemLockType intervalType, int interval = 0) = 0;
     virtual bool transpose(const TransposeOptions& options) = 0;
     virtual void swapVoices(voice_idx_t voiceIndex1, voice_idx_t voiceIndex2) = 0;

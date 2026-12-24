@@ -136,6 +136,12 @@ System* SystemLayout::collectSystem(LayoutContext& ctx)
     double curSysWidth = 0.0;
     double layoutSystemMinWidth = 0.0;
     double targetSystemWidth = ctx.conf().styleD(Sid::pagePrintableWidth) * DPI;
+    const bool freeBlock = ctx.conf().isMode(LayoutMode::PAGE) && ctx.state().curMeasure()->isStartOfFreeBlock();
+    if (freeBlock) {
+        // Put on the page by the user, with a width of its own
+        targetSystemWidth = ctx.state().curMeasure()->freeBlockDataMeasure()->freeBlockWidth() * DPMM;
+        ctx.mutState().setFirstSystemIndent(false);
+    }
     system->setWidth(targetSystemWidth);
 
     // save state of measure
@@ -416,7 +422,7 @@ System* SystemLayout::collectSystem(LayoutContext& ctx)
         HorizontalSpacing::squeezeSystemToFit(system, curSysWidth, targetSystemWidth);
     }
 
-    if (shouldBeJustified(system, curSysWidth, targetSystemWidth, ctx)) {
+    if (freeBlock ? !MScore::noHorizontalStretch : shouldBeJustified(system, curSysWidth, targetSystemWidth, ctx)) {
         HorizontalSpacing::justifySystem(system, curSysWidth, targetSystemWidth);
     }
 

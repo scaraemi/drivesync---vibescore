@@ -288,6 +288,11 @@ bool System::isLocked() const
     return m_ml.front()->isStartOfSystemLock();
 }
 
+bool System::isFreeBlock() const
+{
+    return score()->layoutMode() == LayoutMode::PAGE && !m_ml.empty() && m_ml.front()->isStartOfFreeBlock();
+}
+
 const SystemLock* System::systemLock() const
 {
     return m_ml.front()->systemLock();

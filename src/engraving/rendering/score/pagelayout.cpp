@@ -113,6 +113,28 @@ void PageLayout::getNextPage(LayoutContext& ctx)
 }
 
 //---------------------------------------------------------
+//   placeFreeBlock
+//    free blocks are where the user put them: they take no
+//    space in the flow of the other systems of the page
+//---------------------------------------------------------
+
+static void placeFreeBlock(System* system)
+{
+    system->setPos(system->measures().front()->freeBlockDataMeasure()->freeBlockPos() * DPMM);
+}
+
+static std::vector<System*> systemsInFlow(const Page* page)
+{
+    std::vector<System*> result;
+    for (System* system : page->systems()) {
+        if (!system->isFreeBlock()) {
+            result.push_back(system);
+        }
+    }
+    return result;
+}
+
+//---------------------------------------------------------
 //   collectPage
 //---------------------------------------------------------
 
@@ -144,31 +166,37 @@ void PageLayout::collectPage(LayoutContext& ctx)
 
     // re-calculate positions for systems before current
     // (they may have been filled on previous layout)
-    size_t pSystems = page->systems().size();
-    if (pSystems > 0) {
-        SystemLayout::restoreLayout2(page->system(0), ctx);
-        y = page->system(0)->y() + page->system(0)->height();
-    } else {
-        y = page->tm();
-    }
+    y = page->tm();
+    System* prevFlowSystem = nullptr; // the last one that is not a free block
 
-    for (size_t i = 1; i < pSystems; ++i) {
-        System* cs = page->system(i);
-        System* ps = page->system(i - 1);
-        double distance = SystemLayout::minDistance(ps, cs, ctx);
-        y += distance;
-        cs->setPos(page->lm(), y);
-        SystemLayout::restoreLayout2(cs, ctx);
+    for (System* cs : page->systems()) {
+        if (cs->isFreeBlock()) {
+            placeFreeBlock(cs);
+            SystemLayout::restoreLayout2(cs, ctx);
+            continue;
+        }
+        if (prevFlowSystem) {
+            y += SystemLayout::minDistance(prevFlowSystem, cs, ctx);
+            cs->setPos(page->lm(), y);
+            SystemLayout::restoreLayout2(cs, ctx);
+        } else {
+            SystemLayout::restoreLayout2(cs, ctx);
+            y = cs->y();
+        }
         y += cs->height();
+        prevFlowSystem = cs;
     }
 
     for (;;) {
         //
         // calculate distance to previous system
         //
-        double distance;
-        if (ctx.state().prevSystem()) {
-            distance = SystemLayout::minDistance(ctx.state().prevSystem(), ctx.state().curSystem(), ctx);
+        double distance = 0.0;
+        const bool freeBlock = ctx.state().curSystem()->isFreeBlock();
+        if (freeBlock) {
+            // no distance: see placeFreeBlock
+        } else if (prevFlowSystem) {
+            distance = SystemLayout::minDistance(prevFlowSystem, ctx.state().curSystem(), ctx);
         } else {
             // this is the first system on page
             if (ctx.state().curSystem()->vbox()) {
@@ -204,11 +232,18 @@ void PageLayout::collectPage(LayoutContext& ctx)
             }
         }
 
-        y += distance;
-        ctx.mutState().curSystem()->setPos(ctx.state().page()->lm(), y);
+        if (freeBlock) {
+            placeFreeBlock(ctx.mutState().curSystem());
+        } else {
+            y += distance;
+            ctx.mutState().curSystem()->setPos(ctx.state().page()->lm(), y);
+        }
         SystemLayout::restoreLayout2(ctx.mutState().curSystem(), ctx);
         ctx.mutState().page()->appendSystem(ctx.mutState().curSystem());
-        y += ctx.state().curSystem()->height();
+        if (!freeBlock) {
+            y += ctx.state().curSystem()->height();
+            prevFlowSystem = ctx.mutState().curSystem();
+        }
 
         //
         //  check for page break or if next system will fit on page
@@ -245,15 +280,15 @@ void PageLayout::collectPage(LayoutContext& ctx)
 
         bool isPageBreak = !ctx.state().curSystem() || (breakPages && ctx.state().prevSystem()->pageBreak());
 
-        if (!isPageBreak) {
-            double dist = SystemLayout::minDistance(ctx.state().prevSystem(), ctx.state().curSystem(), ctx)
+        if (!isPageBreak && prevFlowSystem && !ctx.state().curSystem()->isFreeBlock()) {
+            double dist = SystemLayout::minDistance(prevFlowSystem, ctx.state().curSystem(), ctx)
                           + ctx.state().curSystem()->height();
             Box* vbox = ctx.state().curSystem()->vbox();
             if (vbox) {
                 if (footerExtension > 0) {
                     dist += footerExtension;
                 }
-            } else if (!ctx.state().prevSystem()->hasFixedDownDistance()) {
+            } else if (!prevFlowSystem->hasFixedDownDistance()) {
                 double margin = std::max(ctx.state().curSystem()->minBottom(), ctx.state().curSystem()->spacerDistance(false));
                 // ensure it doesn't collide with footer
                 if (footerExtension > 0) {
@@ -264,7 +299,7 @@ void PageLayout::collectPage(LayoutContext& ctx)
             isPageBreak = (y + dist) >= endY && breakPages;
         }
         if (isPageBreak) {
-            double dist = std::max(ctx.state().prevSystem()->minBottom(), ctx.state().prevSystem()->spacerDistance(false));
+            double dist = prevFlowSystem ? std::max(prevFlowSystem->minBottom(), prevFlowSystem->spacerDistance(false)) : 0.0;
             double footerPadding = 0.0;
             // ensure it doesn't collide with footer
             if (footerExtension > 0) {
@@ -529,15 +564,20 @@ void PageLayout::layoutPage(LayoutContext& ctx, Page* page, double restHeight, d
         restHeight = 0;
     }
 
-    int gaps = static_cast<int>(page->systems().size()) - 1;
+    const std::vector<System*> systems = systemsInFlow(page);
+    if (systems.empty()) {
+        return;
+    }
+
+    int gaps = static_cast<int>(systems.size()) - 1;
 
     std::vector<System*> sList;
 
     // build list of systems (excluding last)
     // set initial distance for each to the unstretched minimum distance to next
     for (int i = 0; i < gaps; ++i) {
-        System* s1 = page->systems().at(i);
-        System* s2 = page->systems().at(i + 1);
+        System* s1 = systems.at(i);
+        System* s2 = systems.at(i + 1);
         s1->setDistance(s2->y() - s1->y());
         if (s1->vbox() || s2->vbox() || s1->hasFixedDownDistance()) {
             continue;
@@ -548,7 +588,7 @@ void PageLayout::layoutPage(LayoutContext& ctx, Page* page, double restHeight, d
     if (sList.empty() || MScore::noVerticalStretch || ctx.conf().isVerticalSpreadEnabled()
         || ctx.conf().viewMode() == LayoutMode::SYSTEM) {
         if (ctx.conf().viewMode() == LayoutMode::FLOAT) {
-            for (System* system : page->systems()) {
+            for (System* system : systems) {
                 system->move(PointF(0.0, 0.0));
             }
         } else if ((ctx.conf().viewMode() != LayoutMode::SYSTEM) && ctx.conf().isVerticalSpreadEnabled()) {
@@ -601,14 +641,14 @@ void PageLayout::layoutPage(LayoutContext& ctx, Page* page, double restHeight, d
         }
     }
 
-    double y = page->systems().at(0)->y();
+    double y = systems.at(0)->y();
     for (int i = 0; i < gaps; ++i) {
-        System* s1  = page->systems().at(i);
+        System* s1  = systems.at(i);
         s1->mutldata()->setPosY(y);
         y += s1->distance();
     }
 
-    page->systems().back()->mutldata()->setPosY(y);
+    systems.back()->mutldata()->setPosY(y);
 }
 
 void PageLayout::distributeStaves(LayoutContext& ctx, Page* page, double footerPadding)
@@ -624,7 +664,7 @@ void PageLayout::distributeStaves(LayoutContext& ctx, Page* page, double footerP
     Spacer* nextSpacer { nullptr };
     bool transferNormalBracket { false };
     bool transferCurlyBracket  { false };
-    for (System* system : page->systems()) {
+    for (System* system : systemsInFlow(page)) {
         if (system->vbox()) {
             VerticalGapData* vgd = new VerticalGapData(&ctx.conf().style(), !ngaps++, system, nullptr, nullptr, nullptr, prevYBottom);
             vgd->addSpaceAroundVBox(true);
@@ -824,7 +864,7 @@ void PageLayout::layoutSystemDividers(LayoutContext& ctx, Page* page)
 
         System* nextSystem = i + 1 < systems.size() ? systems[i + 1] : nullptr;
 
-        bool needsDivider = nextSystem && !nextSystem->vbox();
+        bool needsDivider = nextSystem && !nextSystem->vbox() && !system->isFreeBlock() && !nextSystem->isFreeBlock();
         bool needsLeftDivider = needsDivider && ctx.conf().styleB(Sid::dividerLeft);
         bool needsRightDivider = needsDivider && ctx.conf().styleB(Sid::dividerRight);
 

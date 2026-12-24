@@ -153,6 +153,14 @@ void AbstractNotationPaintView::load()
     m_noteInputCursor = std::make_unique<NoteInputCursor>(iocContext(), notationConfiguration()->thinNoteInputCursor());
     m_ruler = std::make_unique<NotationRuler>(iocContext());
 
+    FreeBlocksTool::Callbacks blocksCallbacks;
+    blocksCallbacks.notation = [this]() { return notation(); };
+    blocksCallbacks.scaling = [this]() { return currentScaling(); };
+    blocksCallbacks.repaint = [this]() { scheduleRedraw(); };
+    blocksCallbacks.activeChanged = [this]() { emit arrangeBlocksChanged(); };
+    m_blocksTool = std::make_unique<FreeBlocksTool>(blocksCallbacks);
+    m_inputController->setBlocksTool(m_blocksTool.get());
+
     m_loopInMarker = std::make_unique<LoopMarker>(LoopBoundaryType::LoopIn, iocContext());
     m_loopOutMarker = std::make_unique<LoopMarker>(LoopBoundaryType::LoopOut, iocContext());
 
@@ -315,6 +323,11 @@ void AbstractNotationPaintView::onLoadNotation(INotationPtr)
         m_notation->painting()->setViewMode(ViewMode::PAGE);
     } else {
         m_notation->painting()->setViewMode(m_notation->viewState()->viewMode());
+    }
+
+    if (!publishMode() && !m_readonly) {
+        // On a blank page the first thing to do is to put a staff
+        m_blocksTool->setActive(m_blocksTool->isBlankPage());
     }
 
     m_selectionRectKnown = false;
@@ -923,6 +936,10 @@ void AbstractNotationPaintView::paint(QPainter* qp)
 
     m_loopInMarker->paint(painter);
     m_loopOutMarker->paint(painter);
+
+    if (!isPrinting) {
+        m_blocksTool->paint(painter);
+    }
 
     // Analysis: drawings, texts and symbols over the score (only while it is on)
     if (analysisService() && notation() == globalContext()->currentNotation()) {
@@ -1729,6 +1746,26 @@ void AbstractNotationPaintView::setNotation(INotationPtr notation)
         m_playbackCursor->setNotation(m_notation);
         m_loopInMarker->setNotation(m_notation);
         m_loopOutMarker->setNotation(m_notation);
+        m_blocksTool->reset();
+        emit arrangeBlocksChanged();
+    }
+}
+
+bool AbstractNotationPaintView::canArrangeBlocks() const
+{
+    return m_notation && !m_readonly;
+}
+
+bool AbstractNotationPaintView::arrangeBlocks() const
+{
+    return m_blocksTool && m_blocksTool->isActive();
+}
+
+void AbstractNotationPaintView::setArrangeBlocks(bool arrange)
+{
+    if (m_blocksTool && isInited()) {
+        m_blocksTool->setActive(arrange);
+        forceFocusIn();
     }
 }
 

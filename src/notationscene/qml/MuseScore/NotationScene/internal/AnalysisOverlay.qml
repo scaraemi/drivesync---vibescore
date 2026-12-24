@@ -31,6 +31,10 @@ Item {
     property NavigationSection navigationSection: null
     property int navigationOrder: 0
 
+    readonly property bool isActive: toolbarModel.isActive
+    //! The room that the switch takes at the right edge (for the other buttons over the score)
+    readonly property real switchWidth: toggleButton.visible ? toggleButton.width + toggleButton.anchors.rightMargin : 0
+
     function closeTextBox() {
         focusTextTimer.stop()
         textBox.visible = false

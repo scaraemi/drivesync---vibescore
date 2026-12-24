@@ -209,6 +209,9 @@ public:
     bool isLocked() const;
     const SystemLock* systemLock() const;
 
+    //! Put anywhere on the page by the user, out of the flow of the other systems (see MeasureBase::freeBlockPos)
+    bool isFreeBlock() const;
+
     const std::vector<SystemLockIndicator*> lockIndicators() const { return m_lockIndicators; }
     void addLockIndicator(SystemLockIndicator* sli);
     void deleteLockIndicators();

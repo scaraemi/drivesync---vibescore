@@ -46,6 +46,7 @@
 #include "notationruler.h"
 #include "playbackcursor.h"
 #include "loopmarker.h"
+#include "freeblockstool.h"
 #include "continuouspanel.h"
 #include "abstractelementpopupmodel.h"
 #include "analysis/ianalysisservice.h"
@@ -78,6 +79,10 @@ class AbstractNotationPaintView : public muse::uicomponents::QuickPaintedView, p
     Q_PROPERTY(bool isMainView READ isMainView WRITE setIsMainView NOTIFY isMainViewChanged)
 
     Q_PROPERTY(bool readOnly READ readonly WRITE setReadonly NOTIFY readonlyChanged)
+
+    //! The staves are blocks to put on the page, like the objects of a slide (see FreeBlocksTool)
+    Q_PROPERTY(bool canArrangeBlocks READ canArrangeBlocks NOTIFY arrangeBlocksChanged)
+    Q_PROPERTY(bool arrangeBlocks READ arrangeBlocks WRITE setArrangeBlocks NOTIFY arrangeBlocksChanged)
 
     muse::GlobalInject<INotationConfiguration> notationConfiguration;
     muse::GlobalInject<INotationSceneConfiguration> configuration;
@@ -171,7 +176,13 @@ public:
     bool readonly() const;
     void setReadonly(bool readonly);
 
+    bool canArrangeBlocks() const;
+    bool arrangeBlocks() const;
+    void setArrangeBlocks(bool arrange);
+
 signals:
+    void arrangeBlocksChanged();
+
     void showContextMenuRequested(int elementType, const QPointF& viewPos);
     void hideContextMenuRequested();
 
@@ -311,6 +322,7 @@ private:
     std::unique_ptr<PlaybackCursor> m_playbackCursor;
     std::unique_ptr<NoteInputCursor> m_noteInputCursor;
     std::unique_ptr<NotationRuler> m_ruler;
+    std::unique_ptr<FreeBlocksTool> m_blocksTool;
     std::unique_ptr<LoopMarker> m_loopInMarker;
     std::unique_ptr<LoopMarker> m_loopOutMarker;
     std::unique_ptr<ContinuousPanel> m_continuousPanel;

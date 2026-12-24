@@ -120,6 +120,10 @@ void MeasureRead::readMeasure(Measure* measure, XmlReader& e, ReadContext& ctx, 
             measure->setNoOffset(e.readInt());
         } else if (tag == "measureNumberMode") {
             measure->setMeasureNumberMode(MeasureNumberMode(e.readInt()));
+        } else if (tag == "freeBlockPos") {
+            measure->setFreeBlockPos(e.readPoint());
+        } else if (tag == "freeBlockWidth") {
+            measure->setFreeBlockWidth(e.readDouble());
         } else if (tag == "irregular") {
             measure->setIrregular(e.readBool());
         } else if (tag == "breakMultiMeasureRest") {

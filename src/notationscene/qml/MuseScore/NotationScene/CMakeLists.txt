@@ -72,6 +72,8 @@ qt_add_qml_module(notationscene_qml
         internal/undoredotoolbarmodel.h
         analysistoolbarmodel.cpp
         analysistoolbarmodel.h
+        freeblockstool.cpp
+        freeblockstool.h
         loopmarker.cpp
         loopmarker.h
         notationcontextmenumodel.cpp

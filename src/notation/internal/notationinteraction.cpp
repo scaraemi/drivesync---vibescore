@@ -91,6 +91,7 @@
 #include "engraving/dom/utils.h"
 #include "engraving/editing/editchord.h"
 #include "engraving/editing/editpart.h"
+#include "engraving/editing/editfreeblocks.h"
 #include "engraving/editing/editsystemlocks.h"
 #include "engraving/editing/splitjoinmeasure.h"
 #include "engraving/editing/transpose.h"
@@ -6125,6 +6126,29 @@ void NotationInteraction::applySystemLock()
 {
     startEdit(TranslatableString("undoableAction", "Apply system lock to selection"));
     EditSystemLocks::applyLockToSelection(score());
+    apply();
+}
+
+void NotationInteraction::placeFreeBlock(const System* system, const PointF& pos, double width)
+{
+    startEdit(TranslatableString("undoableAction", "Arrange blocks"));
+    EditFreeBlocks::placeBlock(score(), system, pos, width);
+    apply();
+}
+
+Fraction NotationInteraction::addFreeBlock(const PointF& pos, double width, int measuresCount)
+{
+    startEdit(TranslatableString("undoableAction", "Add block"));
+    const Measure* first = EditFreeBlocks::addBlock(score(), pos, width, measuresCount);
+    const Fraction tick = first ? first->tick() : Fraction(-1, 1);
+    apply();
+    return tick;
+}
+
+void NotationInteraction::removeFreeBlock(const System* system)
+{
+    startEdit(TranslatableString("undoableAction", "Remove block"));
+    EditFreeBlocks::removeBlock(score(), system);
     apply();
 }
 

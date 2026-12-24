@@ -143,6 +143,8 @@ target_sources(engraving PRIVATE
     editing/editstaff.h
     editing/editstyle.cpp
     editing/editstyle.h
+    editing/editfreeblocks.cpp
+    editing/editfreeblocks.h
     editing/editsystemlocks.cpp
     editing/editsystemlocks.h
     editing/edittie.cpp

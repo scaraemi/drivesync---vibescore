@@ -47,6 +47,8 @@
 class QQuickItem;
 
 namespace mu::notation {
+class FreeBlocksTool;
+
 class IControlledView
 {
 public:
@@ -163,6 +165,10 @@ public:
     //! a grip) rather than pan the score
     bool isTouchDragTarget(const QPointF& viewPos) const;
     bool isAnalysisActive() const;
+
+    //! "Arrange": while it is on, the pointer and some keys are for the blocks of the page
+    void setBlocksTool(FreeBlocksTool* tool);
+    bool isBlocksToolActive() const;
     muse::PointF selectionElementPos() const;
 
 private:
@@ -255,6 +261,7 @@ private:
     } m_mouseDownInfo;
 
     bool m_analysisPointerDown = false;
+    FreeBlocksTool* m_blocksTool = nullptr;
 
     struct DragMoveEvent {
         QPointF position;

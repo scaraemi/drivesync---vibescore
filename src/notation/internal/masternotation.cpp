@@ -41,6 +41,8 @@
 #include "engraving/dom/rest.h"
 #include "engraving/dom/sig.h"
 #include "engraving/dom/tempotext.h"
+#include "engraving/dom/systemlock.h"
+#include "engraving/editing/editfreeblocks.h"
 #include "engraving/editing/undo.h"
 
 #include "excerptnotation.h"
@@ -278,6 +280,11 @@ void MasterNotation::applyOptions(mu::engraving::MasterScore* score, const Score
 
     mu::engraving::VBox* nvb = nullptr;
 
+    // A template with only a block off the page: a blank page, where the user puts the staves (see EditFreeBlocks)
+    const mu::engraving::Measure* templateMeasure = createdFromTemplate ? score->firstMeasure() : nullptr;
+    const bool blankPage = templateMeasure && templateMeasure->isStartOfFreeBlock()
+                           && templateMeasure->freeBlockPos().x() <= mu::engraving::EditFreeBlocks::offPagePos().x() * 0.5;
+
     if (createdFromTemplate) {
         mu::engraving::MeasureBase* mb = score->first();
         if (mb && mb->isVBox()) {
@@ -309,7 +316,19 @@ void MasterNotation::applyOptions(mu::engraving::MasterScore* score, const Score
 
     score->checkChordList();
 
-    createMeasures(score, scoreOptions);
+    if (blankPage) {
+        ScoreCreateOptions blankPageOptions = scoreOptions;
+        blankPageOptions.totalMeasures = 1;
+        blankPageOptions.withPickupMeasure = false;
+        createMeasures(score, blankPageOptions);
+
+        mu::engraving::Measure* measure = score->firstMeasure();
+        measure->setFreeBlockPos(mu::engraving::EditFreeBlocks::offPagePos());
+        measure->setFreeBlockWidth(100.0);
+        score->addSystemLock(new mu::engraving::SystemLock(measure, measure));
+    } else {
+        createMeasures(score, scoreOptions);
+    }
 
     {
         const QString title = score->metaTag(u"workTitle");
@@ -317,7 +336,8 @@ void MasterNotation::applyOptions(mu::engraving::MasterScore* score, const Score
         const QString composer = score->metaTag(u"composer");
         const QString lyricist = score->metaTag(u"lyricist");
 
-        if (!title.isEmpty() || !subtitle.isEmpty() || !composer.isEmpty() || !lyricist.isEmpty()) {
+        const bool hasTitles = !title.isEmpty() || !subtitle.isEmpty() || !composer.isEmpty() || !lyricist.isEmpty();
+        if (hasTitles && !blankPage) {
             mu::engraving::MeasureBase* measure = score->measures()->first();
             if (!measure->isVBox()) {
                 if (!nvb) {
