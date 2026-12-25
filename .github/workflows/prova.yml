@@ -24,6 +24,9 @@ jobs:
           find src -iname '*.exe'
           mkdir -p /c/pdb; find src -iname '*.pdb' -exec cp {} /c/pdb/ \;
           pip install pyautogui pillow
+      - name: Schermo
+        shell: powershell
+        run: Set-DisplayResolution -Width 1600 -Height 900 -Force
       - name: Prova
         shell: bash
         run: python prova.py || true
