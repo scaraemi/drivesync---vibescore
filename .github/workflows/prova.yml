@@ -18,8 +18,9 @@ jobs:
         run: |
           mkdir -p /c/app && cd /c/app
           gh run download "$(cat "$GITHUB_WORKSPACE/run.txt")" -R "$GITHUB_REPOSITORY" -D dl
-          7z x -y -osrc $(find dl -name '*.7z' | head -1) > /dev/null
-          find src -name MuseScore4.exe
+          find dl | head
+          Z=$(find dl -name '*.7z' | head -1); if [ -n "$Z" ]; then 7z x -y -osrc "$Z" | tail -5; else mv dl src; fi
+          find src -iname '*.exe'
           pip install pyautogui pillow
       - name: Prova
         shell: bash
@@ -29,11 +30,11 @@ jobs:
         run: |
           mkdir -p out
           L="$LOCALAPPDATA/MuseScore/MuseScore4Development/logs"
-          find "$L" -type f | head -50
+          find "$L" -type f | head -50 || true
           cp "$L"/*.log out/ || true
           CDB="/c/Program Files (x86)/Windows Kits/10/Debuggers/x64/cdb.exe"
           for d in $(find "$L" -name '*.dmp'); do
-            timeout 240 "$CDB" -z "$(cygpath -w "$d")" -y 'srv*C:\sym*https://msdl.microsoft.com/download/symbols' -c '.ecxr; kn 60; ~*kn 30; lm; q' > out/$(basename "$d").txt 2>&1 || true
+            MSYS2_ARG_CONV_EXCL="*" timeout 240 "$CDB" -z "$(cygpath -w "$d")" -y 'srv*C:\sym*https://msdl.microsoft.com/download/symbols' -c '.ecxr; kn 60; ~*kn 30; lm; q' > out/$(basename "$d").txt 2>&1 || true
           done
           git config user.name prova; git config user.email prova@users.noreply.github.com
           git checkout --orphan prova-crash-windows-out
