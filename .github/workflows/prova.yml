@@ -19,8 +19,10 @@ jobs:
           mkdir -p /c/app && cd /c/app
           gh run download "$(cat "$GITHUB_WORKSPACE/run.txt")" -R "$GITHUB_REPOSITORY" -D dl
           find dl | head
-          Z=$(find dl -name '*.7z' | head -1); if [ -n "$Z" ]; then 7z x -y -osrc "$Z" | tail -5; else mv dl src; fi
+          for Z in $(find dl -name '*.7z'); do 7z x -y -osrc "$Z" | tail -3; done
+          find src -iname '*.pdb' | head -5
           find src -iname '*.exe'
+          mkdir -p /c/pdb; find src -iname '*.pdb' -exec cp {} /c/pdb/ \;
           pip install pyautogui pillow
       - name: Prova
         shell: bash
@@ -34,7 +36,7 @@ jobs:
           cp "$L"/*.log out/ || true
           CDB="/c/Program Files (x86)/Windows Kits/10/Debuggers/x64/cdb.exe"
           for d in $(find "$L" -name '*.dmp'); do
-            MSYS2_ARG_CONV_EXCL="*" timeout 240 "$CDB" -z "$(cygpath -w "$d")" -y 'srv*C:\sym*https://msdl.microsoft.com/download/symbols' -c '.ecxr; kn 60; ~*kn 30; lm; q' > out/$(basename "$d").txt 2>&1 || true
+            MSYS2_ARG_CONV_EXCL="*" timeout 240 "$CDB" -z "$(cygpath -w "$d")" -y 'C:\pdb;srv*C:\sym*https://msdl.microsoft.com/download/symbols' -c '.lines; .ecxr; kn 60; ~*kn 30; lm; q' > out/$(basename "$d").txt 2>&1 || true
           done
           git config user.name prova; git config user.email prova@users.noreply.github.com
           git checkout --orphan prova-crash-windows-out
