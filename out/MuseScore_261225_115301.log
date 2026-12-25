@@ -1,0 +1,48 @@
+2026-12-25T11:53:01.420 | INFO  | main_thread     | GlobalModule::onPreInit | log path: C:/Users/runneradmin/AppData/Local/MuseScore/MuseScore4Development/logs/MuseScore_261225_115301.log
+2026-12-25T11:53:01.420 | INFO  | main_thread     | GlobalModule::onPreInit | === Started Deriva Development 4.7.8, build: 261225111 ===
+2026-12-25T11:53:01.434 | INFO  | main_thread     | LanguagesService::effectiveLanguageCode | System languages: QVariant(QStringList, QList("en-Latn-US", "en-US", "en-Latn", "en")) 
+2026-12-25T11:53:01.447 | INFO  | main_thread     | MultiProcessProvider::init | our instance id is: 087e639503c24dbf813f82a9f7160329
+2026-12-25T11:53:01.449 | INFO  | main_thread     | IpcChannel::setupConnection | starting ipc server
+2026-12-25T11:53:01.451 | INFO  | 5580            | <lambda_1>::operator  | ipc server: client with id "087e639503c24dbf813f82a9f7160329"  has connected
+2026-12-25T11:53:01.451 | INFO  | main_thread     | IpcSocket::connect | success connected to ipc server
+2026-12-25T11:53:01.466 | INFO  | main_thread     | DiagnosticsModule::onInit | success start crash handler
+2026-12-25T11:53:01.467 | INFO  | main_thread     | WasapiAudioDriver::init | begin driver init
+2026-12-25T11:53:01.467 | INFO  | 2208            | GeneralAudioWorker::th_main | Waitable timer successfully created, interval: 1 ms
+2026-12-25T11:53:01.467 | INFO  | 2208            | StartAudioController::th_setupEngine | begin engine run
+2026-12-25T11:53:01.468 | INFO  | 2208            | StartAudioController::th_setupEngine | audio engine running
+2026-12-25T11:53:01.469 | INFO  | main_thread     | WasapiAudioDriver::init | success driver init
+2026-12-25T11:53:01.469 | INFO  | main_thread     | AudioDriverController::open | Trying to open audio driver: WASAPI, deviceId: default, sampleRate: 44100, channels: 2, samplesPerChannel: 1024
+2026-12-25T11:53:01.469 | INFO  | main_thread     | WasapiAudioDriver::open | try open driver, device: 
+2026-12-25T11:53:01.469 | ERROR | main_thread     | audioClientForDevice | failed get device with id: , error: E_INVALIDARG - Invalid arguments
+2026-12-25T11:53:01.469 | ERROR | main_thread     | WasapiAudioDriver::open | failed get audio client for device: 
+2026-12-25T11:53:01.469 | WARN  | main_thread     | AudioDriverController::open | Failed to open device: default, falling back to default: 
+2026-12-25T11:53:01.469 | ERROR | main_thread     | WasapiAudioDriver::open | ASSERT FAILED:    !spec.deviceId.empty()    D:/a/drivesync---vibescore/drivesync---vibescore/src/framework/audio/driver/platform/win/wasapiaudiodriver.cpp:386
+2026-12-25T11:53:01.469 | ERROR | main_thread     | AudioDriverController::switchToDefaultAudioDriver | Already on the default audio driver: WASAPI, cannot fall back further
+2026-12-25T11:53:01.469 | ERROR | main_thread     | AudioDriverController::open | Failed to open any audio driver, last tried: WASAPI
+2026-12-25T11:53:04.217 | ERROR | main_thread     | ExtensionsConfiguration::manifestConfigs | failed read config data, err: [406] An error occurred when reading from the file, file: C:/Users/runneradmin/AppData/Local/MuseScore/MuseScore4Development/plugins/plugins.json
+2026-12-25T11:53:04.356 | INFO  | main_thread     | WinMidiInPort::connect | Connected to -1
+2026-12-25T11:53:04.419 | INFO  | main_thread     | GuiApp::setup   | Using graphics api: "d3d11" 
+2026-12-25T11:53:04.419 | INFO  | main_thread     | GuiApp::setup   | Gui platform: "windows" 
+2026-12-25T11:53:04.419 | INFO  | main_thread     | GuiApp::setup   | Detecting problems with graphics api
+2026-12-25T11:53:04.419 | INFO  | main_thread     | GuiApp::setupNewContext | New context created with id: 0
+2026-12-25T11:53:05.258 | WARN  | main_thread     | Qt              | void __cdecl KDDockWidgets::DockRegistry::registerDockWidget(class KDDockWidgets::DockWidgetBase *) Another DockWidget KDDockWidgets::DockWidgetQuick(0x1514a3e9b70, name="undoRedoToolBar", parent=0x0, geometry=0,0 800x800) with name "undoRedoToolBar"  already exists. KDDockWidgets::DockWidgetBase(0x1514a6af000, parent=0x0, geometry=0,0 800x800)
+2026-12-25T11:53:05.259 | WARN  | main_thread     | Qt              | void __cdecl KDDockWidgets::DockRegistry::registerDockWidget(class KDDockWidgets::DockWidgetBase *) Another DockWidget KDDockWidgets::DockWidgetQuick(0x1514a3e9b00, name="extensionsToolBar", parent=0x0, geometry=0,0 800x800) with name "extensionsToolBar"  already exists. KDDockWidgets::DockWidgetBase(0x1514a6901a0, parent=0x0, geometry=0,0 800x800)
+2026-12-25T11:53:05.271 | WARN  | main_thread     | Qt              | void __cdecl KDDockWidgets::DockRegistry::registerDockWidget(class KDDockWidgets::DockWidgetBase *) Another DockWidget KDDockWidgets::DockWidgetQuick(0x1514a69f0f0, name="playbackToolBar", parent=0x0, geometry=0,0 800x800) with name "playbackToolBar"  already exists. KDDockWidgets::DockWidgetBase(0x1514b75a8d0, parent=0x0, geometry=0,0 800x800)
+2026-12-25T11:53:05.316 | WARN  | main_thread     | Qt              | void __cdecl Layouting::ItemBoxContainer::setSize_recursive(class QSize,enum Layouting::ChildrenResizeStrategy) New size doesn't respect size constraints ; new= QSize(0, -32) ; min= QSize(0, 0) Layouting::ItemBoxContainer(0x1514ba7a610)
+2026-12-25T11:53:05.316 | WARN  | main_thread     | Qt              | void __cdecl Layouting::ItemBoxContainer::setSize_recursive(class QSize,enum Layouting::ChildrenResizeStrategy) New size doesn't respect size constraints ; new= QSize(0, -32) ; min= QSize(0, 0) Layouting::ItemBoxContainer(0x1514ba7a610)
+2026-12-25T11:53:05.319 | WARN  | main_thread     | Qt              | void __cdecl Layouting::ItemBoxContainer::setSize_recursive(class QSize,enum Layouting::ChildrenResizeStrategy) New size doesn't respect size constraints ; new= QSize(1166, -32) ; min= QSize(0, 0) Layouting::ItemBoxContainer(0x1514ba7a610)
+2026-12-25T11:53:05.346 | ERROR | main_thread     | AppShellConfiguration::sessionProjectsPaths | [401] The file does not exist
+2026-12-25T11:53:06.273 | INFO  | main_thread     | main            | "SSL Info: supported: 1, build: Secure Channel (NTDDI: 0xA00000C), runtime: Secure Channel, Windows 10.0.20348, active backend: schannel, available backends: cert-only, schannel" 
+2026-12-25T11:53:06.273 | ERROR | main_thread     | <lambda_2>::operator  | Could not prefetch convert config: [4] 
+2026-12-25T11:53:06.650 | INFO  | main_thread     | <lambda_3>::operator  | No problems detected with graphics api
+2026-12-25T11:53:06.662 | INFO  | 2208            | SoundFontRepository::loadSoundFonts | try add sound font: file://C%3A/app/src/MuseScore-Studio-4.7.8.261225111-x86_64/sound/MS%20Basic.sf3
+2026-12-25T11:53:06.687 | INFO  | main_thread     | ActionsDispatcher::doDispatch | try call action: file-open
+2026-12-25T11:53:06.687 | INFO  | main_thread     | ProjectActionsController::openProject | Try open project: url = "file:///D:/a/drivesync---vibescore/drivesync---vibescore/t.mscz" , displayNameOverride = "" 
+2026-12-25T11:53:06.703 | INFO  | 2208            | <lambda_1>::operator  | added sound font, uri: file://C%3A/app/src/MuseScore-Studio-4.7.8.261225111-x86_64/sound/MS%20Basic.sf3
+2026-12-25T11:53:06.703 | INFO  | 2208            | <lambda_1>::operator  | remaining: 0, total: 1
+2026-12-25T11:53:06.705 | INFO  | 2208            | <lambda_1>::operator  | all added notify about sound fonts changed
+2026-12-25T11:53:06.725 | ERROR | main_thread     | AppShellConfiguration::sessionProjectsPaths | [401] The file does not exist
+2026-12-25T11:53:06.750 | INFO  | main_thread     | ActionsDispatcher::doDispatch | try call action: dock-set-open
+2026-12-25T11:53:52.285 | ERROR | main_thread     | FreeBlocksTool::loadImage | cannot read the image: "Unsupported image format" 
+2026-12-25T11:54:05.533 | INFO  | main_thread     | ActionsDispatcher::doDispatch | try call action: action://cancel
+2026-12-25T11:54:05.534 | INFO  | main_thread     | ActionsDispatcher::doDispatch | try call action: nav-escape
