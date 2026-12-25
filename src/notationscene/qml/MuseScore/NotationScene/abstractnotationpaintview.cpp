@@ -164,10 +164,11 @@ void AbstractNotationPaintView::load()
         scheduleRedraw();
     };
     blocksCallbacks.selectInstruments = [this]() { dispatcher()->dispatch("instruments"); };
-    blocksCallbacks.selectImage = [this]() {
+    blocksCallbacks.selectImage = [this](const std::function<void(const io::path_t&)>& onSelected) {
         const std::vector<std::string> filter { muse::trc("notation", "Images") + " (*.png *.jpg *.jpeg *.webp *.gif *.bmp *.svg)" };
-        return interactive()->selectOpeningFileSync(muse::trc("notation", "Insert Image"), "", filter);
+        interactive()->selectOpeningFile(muse::trc("notation", "Insert Image"), "", filter).onResolve(this, onSelected);
     };
+    blocksCallbacks.showError = [this](const std::string& title, const std::string& text) { interactive()->error(title, text); };
     blocksCallbacks.dataPath = [this]() { return globalConfiguration()->userAppDataPath(); };
     m_blocksTool = std::make_unique<FreeBlocksTool>(blocksCallbacks);
     m_inputController->setBlocksTool(m_blocksTool.get());
@@ -832,6 +833,11 @@ void AbstractNotationPaintView::showContextMenu(const ElementType& elementType, 
     TRACEFUNC;
 
     if (m_readonly) {
+        return;
+    }
+
+    if (m_blocksTool && m_blocksTool->isActive()) {
+        m_blocksTool->openContextMenu(pos.isNull() ? std::optional<PointF>() : toLogical(pos));
         return;
     }
 
@@ -1664,6 +1670,7 @@ bool AbstractNotationPaintView::event(QEvent* event)
         }
         QPointF pos = contextMenuEvent && !contextMenuEvent->pos().isNull()
                       ? mapFromGlobal(contextMenuEvent->globalPos())
+                      : arrangeBlocks() ? QPointF() // of what is selected on the page
                       : fromLogical(m_inputController->selectionElementPos()).toQPointF();
         showContextMenu(m_inputController->selectionType(), pos);
         return true;

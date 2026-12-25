@@ -509,6 +509,70 @@ Item {
                 onClicked: root.tool.blockFreeTime = !root.tool.blockFreeTime
             }
 
+            ToolButton {
+                visible: root.hasBlock
+                icon: IconCode.PLUS
+                text: qsTrc("notation", "Measures")
+                toolTipTitle: qsTrc("notation", "Add measures at the end of this staff")
+                navigation.row: 1
+                navigation.column: 2
+
+                onClicked: measuresPopup.toggleOpened()
+
+                StyledPopupView {
+                    id: measuresPopup
+
+                    contentWidth: measuresRow.implicitWidth
+                    contentHeight: measuresRow.implicitHeight
+
+                    Row {
+                        id: measuresRow
+                        spacing: 6
+
+                        IncrementalPropertyControl {
+                            id: measuresCount
+                            width: 70
+                            currentValue: 4
+                            decimals: 0
+                            step: 1
+                            minValue: 1
+                            maxValue: 999
+                            onValueEdited: function(newValue) { currentValue = newValue }
+                        }
+
+                        FlatButton {
+                            text: qsTrc("notation", "Add measures")
+                            accentButton: true
+                            onClicked: {
+                                measuresPopup.close()
+                                root.tool.addMeasures(measuresCount.currentValue)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Pictures
+            ToolButton {
+                visible: root.hasObject && root.selectionCount === 1 && root.object.image === true
+                text: Boolean(root.tool) && root.tool.cropping ? qsTrc("notation", "Finish cropping") : qsTrc("notation", "Crop")
+                toolTipTitle: qsTrc("notation", "Crop: drag the handles, or the image under them")
+                accentButton: Boolean(root.tool) && root.tool.cropping
+                navigation.row: 1
+                navigation.column: 2
+
+                onClicked: root.tool.cropping = !root.tool.cropping
+            }
+
+            ToolButton {
+                visible: root.hasObject && root.object.image === true && root.object.cropped === true
+                text: qsTrc("notation", "Remove the crop")
+                navigation.row: 1
+                navigation.column: 2
+
+                onClicked: root.tool.removeCrop()
+            }
+
             // Shapes, lines and pictures
             ToolButton {
                 visible: root.hasStyle && root.object.type === root.typeShape

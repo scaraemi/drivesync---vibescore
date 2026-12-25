@@ -161,6 +161,7 @@ FocusScope {
 
                     onHideContextMenuRequested: {
                         contextMenuLoader.close()
+                        arrangeContextMenu.close()
                     }
 
                     onShowElementPopupRequested: function (popupType) {
@@ -291,6 +292,23 @@ FocusScope {
                                     (pageTextLoader.item as PageTextEditor).updateGeometry()
                                 }
                             }
+                        }
+                    }
+
+                    ArrangeContextMenu {
+                        id: arrangeContextMenu
+
+                        tool: notationView.blocksTool
+
+                        onOpened: notationView.onContextMenuIsOpenChanged(true)
+                        onClosed: notationView.onContextMenuIsOpenChanged(false)
+                    }
+
+                    Connections {
+                        target: notationView.blocksTool
+
+                        function onContextMenuRequested(viewPos) {
+                            arrangeContextMenu.openAt(viewPos)
                         }
                     }
 

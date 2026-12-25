@@ -24,7 +24,14 @@
 
 #include <algorithm>
 #include <cmath>
-#include <map>
+#include <list>
+#include <mutex>
+
+#ifndef NO_QT_SUPPORT
+#include <QImage>
+#include <QPainter>
+#include <QPixmap>
+#endif
 
 #include "draw/iimageprovider.h"
 #include "draw/types/painterpath.h"
@@ -256,35 +263,88 @@ static void paintLine(Painter* painter, const PageObject& object, const Color& c
     paintHead(painter, object, object.endHead, end, endFrom, color);
 }
 
-static std::shared_ptr<Pixmap> pixmapOf(const ByteArray& image)
+#ifndef NO_QT_SUPPORT
+//! Decoded, with the crop and the opacity in it: the painter has no opacity, and the same picture has to come out on the
+//! screen, in the PDF and in the images. Decoding a photo takes long, so the last ones are kept.
+//! The pages can be painted in another thread
+static QPixmap pictureOf(const ByteArray& image, const RectF& crop, double opacity)
 {
-    // The bytes are shared by the copies of the object (undo...)
-    static std::map<const uint8_t*, std::pair<ByteArray, std::shared_ptr<Pixmap> > > cache;
+    struct Picture {
+        ByteArray image; // the bytes are shared by the copies of the object (undo...)
+        QRect part;
+        int alpha = 255;
+        QPixmap pixmap;
+    };
+    static constexpr qint64 MAX_BYTES = 400 * 1024 * 1024;
+    // Never destroyed: a pixmap cannot be, after the application is
+    static std::list<Picture>& pictures = *new std::list<Picture>();
+    static std::mutex mutex;
 
     if (image.empty()) {
-        return nullptr;
+        return QPixmap();
     }
-    auto it = cache.find(image.constData());
-    if (it == cache.end()) {
-        if (cache.size() > 64) {
-            cache.clear();
+    const std::lock_guard<std::mutex> lock(mutex);
+
+    auto find = [&](const QRect& part, int alpha) {
+        const auto it = std::find_if(pictures.begin(), pictures.end(), [&](const Picture& p) {
+            return p.image.constData() == image.constData() && p.part == part && p.alpha == alpha;
+        });
+        if (it != pictures.end()) {
+            pictures.splice(pictures.begin(), pictures, it); // the last one used
         }
-        auto provider = modularity::globalIoc()->resolve<IImageProvider>("engraving");
-        it = cache.emplace(image.constData(), std::make_pair(image, provider ? provider->createPixmap(image) : nullptr)).first;
+        return it != pictures.end();
+    };
+    auto add = [&](const QRect& part, int alpha, const QPixmap& pixmap) {
+        pictures.push_front({ image, part, alpha, pixmap });
+        qint64 bytes = 0;
+        for (auto it = pictures.begin(); it != pictures.end();) {
+            bytes += qint64(it->pixmap.width()) * it->pixmap.height() * 4;
+            it = bytes > MAX_BYTES && it != pictures.begin() ? pictures.erase(it) : std::next(it);
+        }
+    };
+
+    if (!find(QRect(), 255)) {
+        add(QRect(), 255, QPixmap::fromImage(QImage::fromData(image.toQByteArrayNoCopy())));
     }
-    return it->second.second && !it->second.second->isNull() ? it->second.second : nullptr;
+    const QPixmap whole = pictures.front().pixmap;
+    const int alpha = int(std::lround(255 * std::clamp(opacity, 0.0, 1.0)));
+    const QRect part = QRectF(crop.x() * whole.width(), crop.y() * whole.height(), crop.width() * whole.width(),
+                              crop.height() * whole.height()).toAlignedRect().intersected(whole.rect());
+    if (part.isEmpty() || (alpha == 255 && part == whole.rect())) {
+        return whole;
+    }
+    if (!find(part, alpha)) {
+        QImage picture = whole.toImage().copy(part).convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        if (alpha < 255) {
+            QPainter painter(&picture);
+            painter.setCompositionMode(QPainter::CompositionMode_DestinationIn);
+            painter.fillRect(picture.rect(), QColor(0, 0, 0, alpha));
+        }
+        add(part, alpha, QPixmap::fromImage(std::move(picture)));
+    }
+    return pictures.front().pixmap;
 }
 
-static void paintImage(Painter* painter, const ByteArray& image, const RectF& rect)
+#else
+static Pixmap pictureOf(const ByteArray& image, const RectF&, double)
 {
-    const std::shared_ptr<Pixmap> pixmap = pixmapOf(image);
-    if (!pixmap || rect.width() <= 0.0 || rect.height() <= 0.0) {
+    auto provider = modularity::globalIoc()->resolve<IImageProvider>("engraving");
+    const std::shared_ptr<Pixmap> pixmap = provider && !image.empty() ? provider->createPixmap(image) : nullptr;
+    return pixmap ? *pixmap : Pixmap();
+}
+
+#endif
+
+static void paintImage(Painter* painter, const PageObject& object, const RectF& rect)
+{
+    const auto picture = pictureOf(object.image, object.crop, object.opacity);
+    if (picture.isNull() || rect.width() <= 0.0 || rect.height() <= 0.0) {
         return;
     }
     painter->save();
     painter->translate(rect.topLeft());
-    painter->scale(rect.width() / pixmap->width(), rect.height() / pixmap->height());
-    painter->drawPixmap(PointF(), *pixmap);
+    painter->scale(rect.width() / picture.width(), rect.height() / picture.height());
+    painter->drawPixmap(PointF(), picture);
     painter->restore();
 }
 
@@ -314,14 +374,15 @@ void rendering::score::paintPageObject(Painter* painter, const PageObject& objec
         } else if (object.fill.alpha() > 0) {
             painter->fillRect(options.pageRect, Brush(object.fill));
         }
-        if (const std::shared_ptr<Pixmap> pixmap = pixmapOf(object.image)) {
+        const auto picture = pictureOf(object.image, object.crop, object.opacity);
+        if (!picture.isNull()) {
             // It covers the page, without being stretched
-            const double scale = std::max(options.pageRect.width() / pixmap->width(), options.pageRect.height() / pixmap->height());
-            const double w = pixmap->width() * scale;
-            const double h = pixmap->height() * scale;
+            const double scale = std::max(options.pageRect.width() / picture.width(), options.pageRect.height() / picture.height());
+            const double w = picture.width() * scale;
+            const double h = picture.height() * scale;
             painter->save();
             painter->setClipRect(options.pageRect);
-            paintImage(painter, object.image, RectF(options.pageRect.center().x() - w / 2, options.pageRect.center().y() - h / 2, w, h));
+            paintImage(painter, object, RectF(options.pageRect.center().x() - w / 2, options.pageRect.center().y() - h / 2, w, h));
             painter->restore();
         }
         return;
@@ -412,7 +473,7 @@ void rendering::score::paintPageObject(Painter* painter, const PageObject& objec
     }
 
     if (object.type == PageObject::Type::Image) {
-        paintImage(painter, object.image, RectF(0.0, 0.0, width, height));
+        paintImage(painter, object, RectF(0.0, 0.0, width, height));
     }
 
     if (hasOutline) {

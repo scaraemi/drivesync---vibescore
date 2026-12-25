@@ -23,6 +23,7 @@
 #pragma once
 
 #include <functional>
+#include <optional>
 #include <vector>
 
 #include <QObject>
@@ -74,6 +75,9 @@ class FreeBlocksTool : public QObject
     Q_PROPERTY(bool hasObject READ hasObject NOTIFY changed)
     Q_PROPERTY(QVariantMap object READ object NOTIFY changed) // the style of the selected objects, or of the next one
 
+    Q_PROPERTY(bool cropping READ cropping WRITE setCropping NOTIFY changed) // the selected picture
+    Q_PROPERTY(bool canSelectBelow READ canSelectBelow NOTIFY changed)
+
     Q_PROPERTY(bool textEditing READ textEditing NOTIFY textEditingChanged)
 
     Q_PROPERTY(int pagesCount READ pagesCount NOTIFY changed)
@@ -97,7 +101,9 @@ public:
         std::function<void()> activeChanged;
         std::function<void(const muse::RectF&)> showRect;
         std::function<void()> selectInstruments;
-        std::function<muse::io::path_t()> selectImage;
+        //! The window of the files is open while the application goes on
+        std::function<void(const std::function<void(const muse::io::path_t&)>& onSelected)> selectImage;
+        std::function<void(const std::string& title, const std::string& text)> showError;
         std::function<muse::io::path_t()> dataPath;
     };
 
@@ -152,13 +158,26 @@ public:
     QVariantList blockParts() const;
     Q_INVOKABLE void setBlockPartShown(const QString& id, bool shown);
     Q_INVOKABLE void selectInstruments();
+    Q_INVOKABLE void addMeasures(int count);
+    Q_INVOKABLE void writeMusic(); // in the selected staff, like a double click
 
     bool hasObject() const;
     QVariantMap object() const;
     Q_INVOKABLE void setObjectProperty(const QString& key, const QVariant& value);
     Q_INVOKABLE void setObjectProperties(const QVariantMap& values); // in one step
     Q_INVOKABLE void insertImage();
+    Q_INVOKABLE void replaceImage(); // the selected one
+    Q_INVOKABLE void restoreImageProportions();
     Q_INVOKABLE void insertPageNumber(); // on every page
+
+    //! The handles change the part of the picture that is seen, a drag moves the picture under it
+    bool cropping() const;
+    void setCropping(bool cropping);
+    Q_INVOKABLE void removeCrop();
+
+    //! What is under the selected thing, where the pointer was pressed (also: another click)
+    bool canSelectBelow() const;
+    Q_INVOKABLE void selectBelow();
 
     //! The text is written on the page, in a TextEdit over the object
     bool textEditing() const;
@@ -206,6 +225,11 @@ public:
     void doubleClick(const muse::PointF& pos);
     bool isPointerDown() const;
 
+    //! Selects what is there, and asks the view to show its options. Without a position: of what is selected
+    void openContextMenu(const std::optional<muse::PointF>& pos);
+    //! While "Arrange" is off. onStaff: there is a staff too, only a picture is taken
+    bool isObjectAt(const muse::PointF& pos, bool behindMusic, bool onStaff) const;
+
     //! While the music of a staff is written, after a double click on it: outside it is back to the page
     bool isLeavingStaff(const muse::PointF& pos) const;
     bool isInStaff() const;
@@ -221,10 +245,11 @@ signals:
     void templatesChanged();
     void textEditingChanged();
     void textFocusRequested();
+    void contextMenuRequested(const QPointF& viewPos);
 
 private:
     enum class Action {
-        None, Move, MoveName, Resize, Rotate, Create, Marquee
+        None, Move, MoveName, Resize, Rotate, Create, Marquee, Crop, MovePicture
     };
 
     struct Item {
@@ -259,7 +284,10 @@ private:
     std::vector<int> selectedObjects() const;
     std::vector<mu::engraving::System*> selectedSystems() const;
     mu::engraving::System* systemAt(const muse::PointF& pos) const;
+    std::vector<int> objectsAt(const muse::PointF& pos, bool behind, bool inside = false) const; // from the top
     int objectAt(const muse::PointF& pos, bool behind, bool inside = false) const; // index, -1: none
+    std::vector<Item> itemsAt(const muse::PointF& pos) const; // from the first one that a click takes
+    bool isOnStaffLines(const mu::engraving::System* system, const muse::PointF& pos) const;
     mu::engraving::InstrumentName* nameAt(const muse::PointF& pos) const;
     mu::engraving::InstrumentName* movedName() const;
     mu::engraving::Page* pageAt(const muse::PointF& pos) const;
@@ -286,6 +314,9 @@ private:
     muse::PointF snapOffset(const muse::RectF& rect, bool wholeRect, bool withSelection);
     muse::PointF snapped(const muse::PointF& pos);
 
+    void cropTo(const muse::PointF& pos);
+    void movePictureTo(const muse::PointF& pos);
+    void paintCropping(muse::draw::Painter* painter, const mu::engraving::PageObject& object) const;
     void resizeTo(const muse::PointF& pos, Qt::KeyboardModifiers modifiers);
     mu::engraving::PageObject beingChanged(const mu::engraving::PageObject& object) const;
     mu::engraving::PageObject newObject() const;
@@ -299,7 +330,9 @@ private:
     void apply(mu::engraving::PageObject& object, const QString& key, const QVariant& value) const;
     int nextGroup() const;
     muse::ByteArray loadImage(const QString& path) const;
+    void selectImage(const std::function<void(const QString& path)>& onSelected);
     void addImage(const muse::ByteArray& data);
+    void setProportions(mu::engraving::PageObject& object) const;
 
     void formatText(const QString& key, const QVariant& value);
     void onDocumentChanged(int position, int removed, int added);
@@ -346,6 +379,9 @@ private:
     bool m_moved = false;
     bool m_addToSelection = false;
     Item m_pressed;
+    bool m_wasSelected = false; // the only thing selected, before the click
+    bool m_cropping = false;
+    muse::RectF m_crop;         // while it changes: see PageObject::crop
     int m_nameTick = -1;        // the name of an instrument that is moved: its system, its staff, which one
     size_t m_nameStaff = 0;
     size_t m_nameIndex = 0;

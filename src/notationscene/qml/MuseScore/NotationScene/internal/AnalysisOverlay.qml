@@ -62,10 +62,10 @@ Item {
         order: root.navigationOrder
         direction: NavigationPanel.Horizontal
         accessible.name: qsTrc("notation", "Analysis")
-        enabled: root.visible && toolbarModel.isAvailable
+        enabled: root.visible && toggleButton.visible
     }
 
-    // The switch: always there when a saved score is open
+    // The switch: "Arrange" took the place of the analysis, but what was already written over a score must not get lost
     FlatButton {
         id: toggleButton
 
@@ -74,7 +74,7 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: root.width < 600 ? 4 : 12
 
-        visible: toolbarModel.isAvailable
+        visible: toolbarModel.isAvailable && (toolbarModel.isActive || toolbarModel.layers.some(layer => layer.count > 0))
         icon: IconCode.EDIT
         // Narrow screens (phones): only the icon, to cover less of the score
         text: root.width < 600 ? "" : (toolbarModel.isActive ? qsTrc("notation", "Analysis on") : qsTrc("notation", "Analysis"))

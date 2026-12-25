@@ -945,6 +945,7 @@ public:
         bool moveStaffTypeChanges = true;
         bool ignoreBarLines = false;
         bool joinFreeBlocks = true; // at the edge of a free block, the measure goes in it (see EditFreeBlocks)
+        bool joinPreviousBlock = false; // between two free blocks: in the first one
     };
 
     MeasureBase* insertMeasure(ElementType type, MeasureBase* beforeMeasure = nullptr,

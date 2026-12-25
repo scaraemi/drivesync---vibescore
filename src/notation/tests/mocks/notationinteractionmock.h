@@ -190,6 +190,7 @@ public:
     MOCK_METHOD(void, toggleScoreLock, (), (override));
     MOCK_METHOD(void, makeIntoSystem, (), (override));
     MOCK_METHOD(void, applySystemLock, (), (override));
+    MOCK_METHOD(void, addMeasuresToFreeBlock, (const mu::engraving::System*, int), (override));
     MOCK_METHOD(void, placeFreeBlock, (const mu::engraving::System*, const muse::PointF&, double), (override));
     MOCK_METHOD(Fraction, addFreeBlock, (const mu::engraving::Page*, const mu::engraving::FreeBlock&, int), (override));
     MOCK_METHOD(void, removeFreeBlock, (const mu::engraving::System*), (override));

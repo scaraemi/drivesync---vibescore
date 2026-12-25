@@ -82,6 +82,9 @@ public:
     static void setParts(Score* score, const System* system, const String& parts);
     static void setFreeTime(Score* score, const System* system, bool freeTime);
 
+    //! At the end of the block
+    static void addMeasures(Score* score, const System* system, int count);
+
     //! A blank page after this one. Returns its measure
     static Measure* addPage(Score* score, const Page* page);
     //! With its blocks and objects. Not the only one
@@ -95,7 +98,8 @@ public:
     static PointF offPagePos();
 
     //! Edits of the music: the measures at the edges of a block stay in it, with its place on the page
-    static void onMeasureInserted(Score* score, Measure* measure);
+    //! joinPrevious: between two blocks, the measure goes in the first one
+    static void onMeasureInserted(Score* score, Measure* measure, bool joinPrevious = false);
     static void onRemoveMeasures(Score* score, MeasureBase* first, MeasureBase* last);
 };
 }

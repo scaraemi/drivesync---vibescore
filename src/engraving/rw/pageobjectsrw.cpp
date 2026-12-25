@@ -181,6 +181,9 @@ void mu::engraving::writePageObjects(const std::vector<PageObject>& objects, Xml
             xml.tag("point", { { "x", p.x() }, { "y", p.y() } });
         }
         if (!o.image.empty()) {
+            if (o.crop != RectF(0.0, 0.0, 1.0, 1.0)) {
+                xml.tag("crop", { { "x", o.crop.x() }, { "y", o.crop.y() }, { "w", o.crop.width() }, { "h", o.crop.height() } });
+            }
             xml.tag("image", toBase64(o.image));
         }
         xml.endElement();
@@ -255,6 +258,11 @@ std::vector<PageObject> mu::engraving::readPageObjects(XmlReader& xml)
                 o.text = readText(xml);
             } else if (tag == "point") {
                 o.points.push_back(xml.readPoint());
+            } else if (tag == "crop") {
+                const RectF crop = xml.readRect();
+                if (crop.width() > 0.0 && crop.height() > 0.0) {
+                    o.crop = crop;
+                }
             } else if (tag == "image") {
                 o.image = fromBase64(xml.readText());
             } else if (tag == "fontSize") {

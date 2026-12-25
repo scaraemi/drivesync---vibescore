@@ -562,7 +562,7 @@ MeasureBase* MasterScore::insertMeasure(MeasureBase* beforeMeasure, const Insert
 
         undo(new InsertMeasures(newMeasure, newMeasure, options.moveStaffTypeChanges));
         if (options.joinFreeBlocks) {
-            EditFreeBlocks::onMeasureInserted(score, newMeasure);
+            EditFreeBlocks::onMeasureInserted(score, newMeasure, options.joinPreviousBlock);
         }
 
         ticks = newMeasure->ticks();

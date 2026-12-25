@@ -211,6 +211,8 @@ private:
     void togglePopupForItemIfSupports(const EngravingItem* item);
     void updateShadowNotePopupVisibility(bool forceHide = false);
 
+    //! A picture or a shape of the page, while "Arrange" is off
+    bool isPageObjectClicked(const muse::PointF& logicPos, bool behindMusic) const;
     float hitWidth() const;
 
     struct ClickContext {

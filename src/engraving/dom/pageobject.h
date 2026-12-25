@@ -114,6 +114,7 @@ struct PageObject
     PageText text;
     std::vector<PointF> points; // Pen: from 0 to 1 in the rectangle
     muse::ByteArray image;      // the file: PNG, JPEG...
+    RectF crop = RectF(0.0, 0.0, 1.0, 1.0); // the part of the picture that is seen in `rect`: 0 to 1
 
     bool isLine() const { return type == Type::Line; }
     bool canHaveText() const { return type == Type::Text || type == Type::Shape; }

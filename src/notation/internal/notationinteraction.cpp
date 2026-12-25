@@ -5266,15 +5266,30 @@ void NotationInteraction::addBoxes(BoxType boxType, int count, AddBoxesTarget ta
         Measure* firstMeasure = score()->firstMeasure();
         beforeBoxIndex = firstMeasure ? firstMeasure->index() : -1;
     } break;
-    case AddBoxesTarget::AtEndOfScore:
+    case AddBoxesTarget::AtEndOfScore: {
+        // On a blank page there is no staff yet: the measures would go in one that is not seen
+        const System* last = score()->systems().empty() ? nullptr : score()->systems().back();
+        if (boxType == BoxType::Measure && last && last->page() && EditFreeBlocks::isOffPage(last)) {
+            const Page* page = last->page();
+            FreeBlock block;
+            block.pos = PointF(page->lm(), page->tm()) / DPMM;
+            block.width = (page->width() - page->lm() - page->rm()) / DPMM;
+            addFreeBlock(page, block, count);
+            return;
+        }
         beforeBoxIndex = -1;
-        break;
+    } break;
     }
 
-    addBoxes(boxType, count, beforeBoxIndex, moveSignaturesClefs);
+    addBoxes(boxType, count, beforeBoxIndex, moveSignaturesClefs, target == AddBoxesTarget::AfterSelection);
 }
 
 void NotationInteraction::addBoxes(BoxType boxType, int count, int beforeBoxIndex, bool moveSignaturesClef)
+{
+    addBoxes(boxType, count, beforeBoxIndex, moveSignaturesClef, false);
+}
+
+void NotationInteraction::addBoxes(BoxType boxType, int count, int beforeBoxIndex, bool moveSignaturesClef, bool joinPreviousBlock)
 {
     if (count < 1) {
         return;
@@ -5320,6 +5335,7 @@ void NotationInteraction::addBoxes(BoxType boxType, int count, int beforeBoxInde
     options.moveSignaturesClef = moveSignaturesClef;
     options.needDeselectAll = false;
     options.cloneBoxToAllParts = boxType != BoxType::Fret;
+    options.joinPreviousBlock = joinPreviousBlock;
 
     for (int i = 0; i < count; ++i) {
         score()->insertMeasure(elementType, beforeBox, options);
@@ -6199,6 +6215,13 @@ void NotationInteraction::setFreeBlockParts(const System* system, const String& 
 {
     startEdit(TranslatableString("undoableAction", "Instruments of the block"));
     EditFreeBlocks::setParts(score(), system, parts);
+    apply();
+}
+
+void NotationInteraction::addMeasuresToFreeBlock(const System* system, int count)
+{
+    startEdit(TranslatableString("undoableAction", "Add %Ln measure(s)", nullptr, count));
+    EditFreeBlocks::addMeasures(score(), system, count);
     apply();
 }
 

@@ -249,6 +249,7 @@ public:
     virtual void setFreeBlockGroup(const mu::engraving::System* system, int group) = 0;
     virtual void moveInstrumentName(mu::engraving::InstrumentName* name, const muse::PointF& offset) = 0;
     virtual void setFreeBlockParts(const mu::engraving::System* system, const muse::String& parts) = 0;
+    virtual void addMeasuresToFreeBlock(const mu::engraving::System* system, int count) = 0;
     virtual void setFreeBlockTime(const mu::engraving::System* system, bool freeTime) = 0;
     virtual void addBlankPage(const mu::engraving::Page* after) = 0;
     virtual void removePage(const mu::engraving::Page* page) = 0;

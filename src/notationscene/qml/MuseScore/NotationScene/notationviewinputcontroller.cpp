@@ -686,6 +686,16 @@ bool NotationViewInputController::isBlocksToolActive() const
     return m_blocksTool && m_blocksTool->isActive() && !m_readonly;
 }
 
+bool NotationViewInputController::isPageObjectClicked(const PointF& logicPos, bool behindMusic) const
+{
+    if (!m_blocksTool || m_blocksTool->isActive() || m_readonly || m_view->isNoteEnterMode()
+        || viewInteraction()->isTextEditingStarted() || playbackController()->isPlaying()) {
+        return false;
+    }
+    return m_blocksTool->isObjectAt(logicPos, behindMusic, viewInteraction()->hitStaff(logicPos))
+           && !viewInteraction()->hitElement(logicPos, hitWidth());
+}
+
 void NotationViewInputController::mousePressEvent(QMouseEvent* event)
 {
     if (isAnalysisActive()) {
@@ -705,10 +715,17 @@ void NotationViewInputController::mousePressEvent(QMouseEvent* event)
         m_blocksTool->setActive(true);
     }
 
+    if (button != Qt::MiddleButton && isPageObjectClicked(logicPos, false)) { // like in a slide, a click on it is enough
+        m_blocksTool->setActive(true);
+    }
+
     if (isBlocksToolActive() && button != Qt::MiddleButton) {
         m_mouseDownInfo.dragAction = MouseDownInfo::Nothing;
         if (button == Qt::LeftButton) {
             m_blocksTool->pointerPress(logicPos, event->modifiers());
+        } else if (button == Qt::RightButton && !m_touchInput) {
+            m_ignoreNextMouseContextMenuEvent = true;
+            m_view->showContextMenu(ElementType::INVALID, event->pos());
         }
         event->accept();
         return;
@@ -1405,6 +1422,13 @@ void NotationViewInputController::mouseDoubleClickEvent(QMouseEvent* event)
 {
     if (isAnalysisActive()) {
         return; // not an edit of the score
+    }
+
+    if (isPageObjectClicked(m_view->toLogical(event->pos()), true)) {
+        m_blocksTool->setActive(true);
+        m_blocksTool->pointerPress(m_view->toLogical(event->pos()), event->modifiers());
+        event->accept();
+        return;
     }
 
     if (isBlocksToolActive()) {

@@ -202,6 +202,7 @@ qt_add_qml_module(notationscene_qml
         internal/ArrangeColorButton.qml
         internal/ArrangeColorPalette.qml
         internal/ArrangeShapesPopup.qml
+        internal/ArrangeContextMenu.qml
         internal/ArrangeToolbar.qml
         internal/PageTextEditor.qml
         internal/AnalysisPropertiesPanel.qml

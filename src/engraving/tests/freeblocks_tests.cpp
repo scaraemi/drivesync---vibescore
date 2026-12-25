@@ -287,6 +287,59 @@ TEST_F(Engraving_FreeBlocksTests, editMeasures)
     expectPlace(m_score->systems().back(), 30, 100, 120);
 }
 
+//! After the selected measures: in their block, also when another one follows on the same page or on the next
+TEST_F(Engraving_FreeBlocksTests, addMeasuresAfter)
+{
+    for (const bool lastOfPage : { false, true }) {
+        const size_t index = lastOfPage ? m_score->pages().front()->systems().size() - 1 : 0;
+        edit([&] { EditFreeBlocks::placeBlock(m_score, m_score->systems().at(index), PointF(30, 60), 150); });
+        const size_t pages = m_score->pages().size();
+        const size_t systems = m_score->systems().size();
+        const size_t systemsOfPage = m_score->pages().front()->systems().size();
+        const size_t measures = m_score->systems().at(index)->measures().size();
+        const size_t nextMeasures = m_score->systems().at(index + 1)->measures().size();
+
+        auto check = [&](size_t expectedMeasures) {
+            EXPECT_EQ(m_score->pages().size(), pages);
+            ASSERT_EQ(m_score->systems().size(), systems);
+            EXPECT_EQ(m_score->pages().front()->systems().size(), systemsOfPage);
+            EXPECT_EQ(m_score->systems().at(index)->measures().size(), expectedMeasures);
+            EXPECT_EQ(m_score->systems().at(index + 1)->measures().size(), nextMeasures);
+            expectPlace(m_score->systems().at(index), 30, 60, 150);
+        };
+
+        edit([&] {
+            Score::InsertMeasureOptions options;
+            options.moveSignaturesClef = false;
+            options.joinPreviousBlock = true;
+            MeasureBase* next = m_score->systems().at(index)->last()->next();
+            for (int i = 0; i < 3; ++i) {
+                m_score->insertMeasure(next, options);
+            }
+        });
+        check(measures + 3);
+
+        edit([&] { EditFreeBlocks::addMeasures(m_score, m_score->systems().at(index), 2); });
+        check(measures + 5);
+
+        m_score->undoRedo(true, nullptr);
+        check(measures + 3);
+        m_score->undoRedo(true, nullptr);
+        check(measures);
+    }
+
+    // Without measures: the only one becomes longer
+    edit([&] { EditFreeBlocks::addBlock(m_score, m_score->pages().front(), { PointF(20, 200), 100, String(), true }, 2); });
+    const System* free = m_score->pages().front()->systems().back();
+    ASSERT_EQ(free->measures().size(), 1u);
+    const Fraction ticks = free->firstMeasure()->ticks();
+    const Fraction timesig = free->firstMeasure()->timesig();
+    edit([&] { EditFreeBlocks::addMeasures(m_score, m_score->pages().front()->systems().back(), 3); });
+    free = m_score->pages().front()->systems().back();
+    ASSERT_EQ(free->measures().size(), 1u);
+    EXPECT_EQ(free->firstMeasure()->ticks(), ticks + timesig * 3);
+}
+
 TEST_F(Engraving_FreeBlocksTests, pages)
 {
     const size_t pages = m_score->pages().size();
@@ -440,6 +493,8 @@ TEST_F(Engraving_FreeBlocksTests, partsAndObjects)
     image.page = PageObject::EVERY_PAGE;
     const std::vector<uint8_t> bytes { 0, 255, 1, 128, 7, 9, 200 };
     image.image = muse::ByteArray(bytes.data(), bytes.size());
+    image.crop = RectF(0.25, 0.1, 0.5, 0.8);
+    image.opacity = 0.4;
     edit([&] { EditFreeBlocks::setPageObjects(m_score, { text, arrow, pen, image }); });
 
     const String fileName(u"freeblocks-objects.mscx");
@@ -465,6 +520,11 @@ TEST_F(Engraving_FreeBlocksTests, partsAndObjects)
     EXPECT_EQ(read->pageObjects().at(3).page, PageObject::EVERY_PAGE);
     ASSERT_EQ(read->pageObjects().at(3).image.size(), bytes.size());
     EXPECT_TRUE(read->pageObjects().at(3).image == image.image);
+    EXPECT_NEAR(read->pageObjects().at(3).crop.x(), 0.25, 1e-6);
+    EXPECT_NEAR(read->pageObjects().at(3).crop.y(), 0.1, 1e-6);
+    EXPECT_NEAR(read->pageObjects().at(3).crop.width(), 0.5, 1e-6);
+    EXPECT_NEAR(read->pageObjects().at(3).crop.height(), 0.8, 1e-6);
+    EXPECT_NEAR(read->pageObjects().at(3).opacity, 0.4, 1e-6);
     delete read;
 
     m_score->undoRedo(true, nullptr);

@@ -473,29 +473,59 @@ void EditFreeBlocks::setPageObjects(Score* score, const std::vector<PageObject>&
     score->undo(new ChangePageObjects(score, objects));
 }
 
-void EditFreeBlocks::onMeasureInserted(Score* score, Measure* measure)
+void EditFreeBlocks::onMeasureInserted(Score* score, Measure* measure, bool joinPrevious)
 {
     // In the middle of a block: already in its lock
     if (score->systemLocks()->lockContaining(measure)) {
         return;
     }
 
-    // Before the first measure of a block: this is the first now
     MeasureBase* next = measure->next();
+    MeasureBase* prev = measure->prev();
+    const SystemLock* lock = prev ? score->systemLocks()->lockContaining(prev) : nullptr;
+    const bool isAfterBlock = lock && lock->startMB()->isStartOfFreeBlock();
+
+    // At the end of a block, or of the score: goes on with that block
+    if (isAfterBlock && (joinPrevious || !next)) {
+        const bool pageBreak = prev->pageBreak();
+        if (pageBreak) {
+            setPageBreak(prev, false);
+        }
+        EditSystemLocks::makeIntoSystem(score, lock->startMB(), measure);
+        if (pageBreak && next) {
+            setPageBreak(measure, true);
+        }
+        return;
+    }
+
+    // Before the first measure of a block: this is the first now
     if (next && next->isStartOfFreeBlock()) {
         const FreeBlock block = ::blockOf(next);
         MeasureBase* last = next->systemLock()->endMB();
         setBlock(next, FreeBlock());
         EditSystemLocks::makeIntoSystem(score, measure, last);
         setBlock(measure, block);
+    }
+}
+
+void EditFreeBlocks::addMeasures(Score* score, const System* system, int count)
+{
+    auto [first, last] = measuresOf(system);
+    if (!first || !last || count < 1) {
         return;
     }
+    if (::blockOf(system->first()).freeTime) { // the same measure, longer: see addBlock
+        last->adjustToLen(last->ticks() + last->timesig() * count);
+        return;
+    }
+    freezePage(score, system->page());
 
-    // At the end of the score: goes on with the last block
-    MeasureBase* prev = measure->prev();
-    const SystemLock* lock = !next && prev ? score->systemLocks()->lockContaining(prev) : nullptr;
-    if (lock && lock->startMB()->isStartOfFreeBlock()) {
-        EditSystemLocks::makeIntoSystem(score, lock->startMB(), measure);
+    Score::InsertMeasureOptions options;
+    options.moveSignaturesClef = false;
+    options.joinPreviousBlock = true;
+    MeasureBase* before = last->next();
+    for (int i = 0; i < count; ++i) {
+        score->insertMeasure(ElementType::MEASURE, before, options);
     }
 }
 

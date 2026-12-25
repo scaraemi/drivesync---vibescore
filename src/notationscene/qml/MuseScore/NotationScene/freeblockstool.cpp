@@ -34,6 +34,7 @@
 #include <QFile>
 #include <QGuiApplication>
 #include <QImage>
+#include <QImageReader>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -48,6 +49,7 @@
 
 #include "global/containers.h"
 #include "global/io/buffer.h"
+#include "global/translation.h"
 
 #include "engraving/dom/instrumentname.h"
 #include "engraving/dom/measure.h"
@@ -72,6 +74,8 @@
 #include "notation/inotationselection.h"
 #include "notation/inotationstyle.h"
 #include "notation/internal/inotationundostack.h"
+
+#include "log.h"
 
 using namespace muse;
 using namespace muse::draw;
@@ -239,6 +243,7 @@ void FreeBlocksTool::reset()
     m_selection.clear();
     m_page = -1;
     m_inStaff = false;
+    m_cropping = false;
     m_insertType = Select;
     m_partsBefore.clear();
     m_action = Action::None;
@@ -259,6 +264,9 @@ void FreeBlocksTool::onNotationChanged()
     }
     // Something may have been undone
     muse::remove_if(m_selection, [this](const Item& item) { return item.isBlock ? !systemOf(item) : !objectOf(item); });
+    if (m_cropping && !(selectedObject() && selectedObject()->type == PageObject::Type::Image)) {
+        m_cropping = false;
+    }
     if (const Score* s = score(); s && m_editedObject >= int(s->pageObjects().size())) {
         m_editedObject = -1;
         emit textEditingChanged();
@@ -430,12 +438,13 @@ System* FreeBlocksTool::systemAt(const PointF& pos) const
 }
 
 //! inside: also in a shape that is not filled
-int FreeBlocksTool::objectAt(const PointF& pos, bool behind, bool inside) const
+std::vector<int> FreeBlocksTool::objectsAt(const PointF& pos, bool behind, bool inside) const
 {
     const Score* s = score();
     const Page* page = pageAt(pos);
+    std::vector<int> result;
     if (!s) {
-        return -1;
+        return result;
     }
     const int pageIndex = page ? int(s->pageIdx(page)) : -1;
     const double reach = handleRadius();
@@ -458,7 +467,7 @@ int FreeBlocksTool::objectAt(const PointF& pos, bool behind, bool inside) const
 
         if (object.isLine()) {
             if (isNear(rendering::score::linePoints(object.shape, PointF(line.width(), line.height())), line.topLeft(), pos, false)) {
-                return i;
+                result.push_back(i);
             }
             continue;
         }
@@ -468,7 +477,8 @@ int FreeBlocksTool::objectAt(const PointF& pos, bool behind, bool inside) const
             continue;
         }
         if (object.type == PageObject::Type::Text || object.type == PageObject::Type::Image || inside) {
-            return i;
+            result.push_back(i);
+            continue;
         }
         if (object.type == PageObject::Type::Pen) {
             std::vector<PointF> points;
@@ -476,18 +486,65 @@ int FreeBlocksTool::objectAt(const PointF& pos, bool behind, bool inside) const
                 points.emplace_back(pen.x() * line.width(), pen.y() * line.height());
             }
             if (isNear(points, line.topLeft(), p, false)) {
-                return i;
+                result.push_back(i);
             }
             continue;
         }
         for (const rendering::score::ShapeContour& contour : rendering::score::shapeContours(object.shape, line.width(), line.height())) {
             if ((contour.closed && (object.fill.alpha() > 0 || !object.text.empty()) && isInside(p - line.topLeft(), contour.points))
                 || isNear(contour.points, line.topLeft(), p, contour.closed)) {
-                return i;
+                result.push_back(i);
+                break;
             }
         }
     }
-    return -1;
+    return result;
+}
+
+int FreeBlocksTool::objectAt(const PointF& pos, bool behind, bool inside) const
+{
+    const std::vector<int> objects = objectsAt(pos, behind, inside);
+    return objects.empty() ? -1 : objects.front();
+}
+
+bool FreeBlocksTool::isObjectAt(const PointF& pos, bool behindMusic, bool onStaff) const
+{
+    const Score* s = score();
+    if (!s || m_callbacks.notation()->viewMode() != ViewMode::PAGE) {
+        return false;
+    }
+    const int index = objectAt(pos, behindMusic);
+    return index >= 0 && (!onStaff || s->pageObjects()[index].type == PageObject::Type::Image);
+}
+
+bool FreeBlocksTool::isOnStaffLines(const System* system, const PointF& pos) const
+{
+    const PointF p = pos - system->canvasPos();
+    return std::any_of(system->staves().begin(), system->staves().end(), [&](const SysStaff* staff) {
+        const double margin = system->spatium();
+        return staff->show() && staff->bbox().adjusted(-margin, -margin, margin, margin).contains(p);
+    });
+}
+
+//! A picture behind the music can be taken around the lines of a staff, not only out of its block
+std::vector<FreeBlocksTool::Item> FreeBlocksTool::itemsAt(const PointF& pos) const
+{
+    std::vector<Item> items;
+    for (int i : objectsAt(pos, false)) {
+        items.push_back({ false, i });
+    }
+    const System* system = systemAt(pos);
+    const bool blockFirst = system && isOnStaffLines(system, pos);
+    if (blockFirst) {
+        items.push_back(itemOf(system));
+    }
+    for (int i : objectsAt(pos, true)) {
+        items.push_back({ false, i });
+    }
+    if (system && !blockFirst) {
+        items.push_back(itemOf(system));
+    }
+    return items;
 }
 
 Page* FreeBlocksTool::pageAt(const PointF& pos) const
@@ -543,6 +600,9 @@ std::vector<PointF> FreeBlocksTool::handles() const
     std::vector<PointF> points { r.topLeft(), PointF(c.x(), r.top()), r.topRight(), PointF(r.right(), c.y()), r.bottomRight(),
                                  PointF(c.x(), r.bottom()), r.bottomLeft(), PointF(r.left(), c.y()),
                                  PointF(c.x(), r.top() - 4.0 * handleRadius()) };
+    if (m_cropping) {
+        points.pop_back();
+    }
     for (PointF& p : points) {
         p = rotated(p, c, object->rotation);
     }
@@ -588,6 +648,7 @@ std::vector<FreeBlocksTool::Item> FreeBlocksTool::withGroups(const std::vector<I
 void FreeBlocksTool::select(const std::vector<Item>& items)
 {
     m_partsBefore.clear();
+    m_cropping = m_cropping && items == m_selection;
     m_selection = items;
     m_callbacks.repaint();
     emit changed();
@@ -1076,6 +1137,22 @@ void FreeBlocksTool::selectInstruments()
     m_callbacks.selectInstruments();
 }
 
+void FreeBlocksTool::addMeasures(int count)
+{
+    if (const System* system = selectedSystem()) {
+        interaction()->addMeasuresToFreeBlock(system, std::clamp(count, 1, 999));
+        emit changed();
+    }
+}
+
+void FreeBlocksTool::writeMusic()
+{
+    if (selectedSystem()) {
+        setActive(false);
+        m_inStaff = true;
+    }
+}
+
 QStringList FreeBlocksTool::partIds() const
 {
     QStringList ids;
@@ -1248,6 +1325,7 @@ QVariantMap FreeBlocksTool::object() const
             { "startHead", int(object.startHead) },
             { "endHead", int(object.endHead) },
             { "opacity", object.opacity },
+            { "cropped", object.crop != RectF(0.0, 0.0, 1.0, 1.0) },
             { "shadow", object.shadow },
             { "rotation", object.rotation },
             { "behind", object.behind },
@@ -1413,20 +1491,36 @@ void FreeBlocksTool::addObject(const PageObject& object)
     selectObject(int(objects.size()) - 1);
 }
 
-//! As it is, or smaller and in a format that is always known
+//! As it is, or smaller, upright (the photos of a phone are often turned) and in a format that is always known
 ByteArray FreeBlocksTool::loadImage(const QString& path) const
 {
     QFile file(path);
-    if (!file.open(QIODevice::ReadOnly)) {
-        return ByteArray();
+    QByteArray data;
+    if (file.open(QIODevice::ReadOnly)) {
+        data = file.readAll();
     }
-    const QByteArray data = file.readAll();
-    QImage image = QImage::fromData(data);
+    QBuffer source(&data);
+    source.open(QIODevice::ReadOnly);
+    QImageReader reader(&source);
+    reader.setDecideFormatFromContent(true);
+    reader.setAutoTransform(true);
+
+    // Already smaller when it is read: a photo of 100 megapixels would need more memory than it is allowed to
+    const QSize size = reader.size();
+    const bool isLarge = std::max(size.width(), size.height()) > MAX_IMAGE_SIZE;
+    if (isLarge) {
+        reader.setScaledSize(size.scaled(MAX_IMAGE_SIZE, MAX_IMAGE_SIZE, Qt::KeepAspectRatio));
+    }
+    const bool isTurned = reader.transformation() != QImageIOHandler::TransformationNone;
+
+    QImage image = reader.read();
     if (image.isNull()) {
+        LOGE() << "cannot read the image: " << reader.errorString();
+        m_callbacks.showError(muse::trc("notation", "This image cannot be opened"), reader.errorString().toStdString());
         return ByteArray();
     }
     const bool isKnown = data.startsWith("\x89PNG") || data.startsWith("\xFF\xD8");
-    if (isKnown && std::max(image.width(), image.height()) <= MAX_IMAGE_SIZE) {
+    if (isKnown && !isLarge && !isTurned && std::max(image.width(), image.height()) <= MAX_IMAGE_SIZE) {
         return ByteArray::fromQByteArray(data);
     }
     if (std::max(image.width(), image.height()) > MAX_IMAGE_SIZE) {
@@ -1443,20 +1537,176 @@ ByteArray FreeBlocksTool::loadImage(const QString& path) const
     return ByteArray::fromQByteArray(result);
 }
 
-void FreeBlocksTool::insertImage()
+//! After the click is over: the window of the files has its own events, and what is on the page can change meanwhile
+void FreeBlocksTool::selectImage(const std::function<void(const QString& path)>& onSelected)
 {
     finishTextEditing();
-    const io::path_t path = m_callbacks.selectImage();
-    if (!path.empty()) {
-        addImage(loadImage(path.toQString()));
+    QTimer::singleShot(0, this, [this, onSelected]() {
+        const Score* s = score();
+        m_callbacks.selectImage([this, s, onSelected](const io::path_t& path) {
+            QTimer::singleShot(0, this, [this, s, onSelected, path]() {
+                if (s && s == score() && !path.empty()) {
+                    onSelected(path.toQString());
+                }
+            });
+        });
+    });
+}
+
+void FreeBlocksTool::insertImage()
+{
+    selectImage([this](const QString& path) {
+        addImage(loadImage(path));
+    });
+}
+
+static QSize imageSize(const ByteArray& data)
+{
+    QByteArray bytes = data.toQByteArrayNoCopy();
+    QBuffer buffer(&bytes);
+    buffer.open(QIODevice::ReadOnly);
+    return QImageReader(&buffer).size();
+}
+
+void FreeBlocksTool::replaceImage()
+{
+    selectImage([this](const QString& path) {
+        const PageObject* object = selectedObject();
+        if (!object || object->type != PageObject::Type::Image) {
+            return;
+        }
+        const ByteArray image = loadImage(path);
+        if (image.empty()) {
+            return;
+        }
+        std::vector<PageObject> objects = score()->pageObjects();
+        PageObject& replaced = objects[m_selection.front().id];
+        replaced.image = image;
+        replaced.crop = RectF(0.0, 0.0, 1.0, 1.0);
+        setProportions(replaced);
+        setObjects(objects);
+        emit changed();
+    });
+}
+
+//! Of the picture: the width stays, and the center
+void FreeBlocksTool::setProportions(PageObject& object) const
+{
+    const QSize size = imageSize(object.image);
+    if (size.isEmpty()) {
+        return;
     }
+    const double height = object.rect.width() * (object.crop.height() * size.height()) / (object.crop.width() * size.width());
+    object.rect = RectF(object.rect.x(), object.rect.center().y() - height / 2, object.rect.width(), height);
+}
+
+void FreeBlocksTool::restoreImageProportions()
+{
+    std::vector<PageObject> objects = score()->pageObjects();
+    for (int i : selectedObjects()) {
+        if (objects[i].type == PageObject::Type::Image) {
+            setProportions(objects[i]);
+        }
+    }
+    setObjects(objects);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The part of a picture that is seen
+
+//! The rectangle of the whole picture. Everything turns around the center of the part that is seen
+static PageObject wholePicture(const PageObject& object)
+{
+    PageObject whole = object;
+    const double width = object.rect.width() / object.crop.width();
+    const double height = object.rect.height() / object.crop.height();
+    const RectF rect(object.rect.x() - object.crop.x() * width, object.rect.y() - object.crop.y() * height, width, height);
+    const PointF center = rotated(rect.center(), object.rect.center(), object.rotation);
+    whole.rect = RectF(center.x() - width / 2, center.y() - height / 2, width, height);
+    whole.crop = RectF(0.0, 0.0, 1.0, 1.0);
+    return whole;
+}
+
+bool FreeBlocksTool::cropping() const
+{
+    return m_active && m_cropping;
+}
+
+void FreeBlocksTool::setCropping(bool cropping)
+{
+    const PageObject* object = selectedObject();
+    m_cropping = cropping && object && object->type == PageObject::Type::Image;
+    m_callbacks.repaint();
+    emit changed();
+}
+
+void FreeBlocksTool::removeCrop()
+{
+    std::vector<PageObject> objects = score()->pageObjects();
+    for (int i : selectedObjects()) {
+        if (objects[i].type == PageObject::Type::Image) {
+            objects[i] = wholePicture(objects[i]);
+        }
+    }
+    m_cropping = false;
+    setObjects(objects);
+    emit changed();
+}
+
+void FreeBlocksTool::cropTo(const PointF& pointer)
+{
+    const PageObject* object = selectedObject();
+    if (!object) {
+        return;
+    }
+    const RectF& crop = object->crop;
+    const PointF center = m_startRect.center();
+    const PointF d = rotated(object->rotation != 0.0 ? pointer : snapped(pointer), center, -object->rotation) - center;
+    const double w = m_startRect.width();
+    const double h = m_startRect.height();
+    const RectF whole(-w / 2 - crop.x() * w / crop.width(), -h / 2 - crop.y() * h / crop.height(), w / crop.width(), h / crop.height());
+    const double minWidth = std::min(DPMM, w);
+    const double minHeight = std::min(DPMM, h);
+
+    double left = -w / 2;
+    double right = w / 2;
+    double top = -h / 2;
+    double bottom = h / 2;
+    if (m_handle == 0 || m_handle == 6 || m_handle == 7) {
+        left = std::max(std::min(d.x(), right - minWidth), whole.left());
+    } else if (m_handle >= 2 && m_handle <= 4) {
+        right = std::min(std::max(d.x(), left + minWidth), whole.right());
+    }
+    if (m_handle <= 2) {
+        top = std::max(std::min(d.y(), bottom - minHeight), whole.top());
+    } else if (m_handle >= 4 && m_handle <= 6) {
+        bottom = std::min(std::max(d.y(), top + minHeight), whole.bottom());
+    }
+
+    m_crop = RectF((left - whole.left()) / whole.width(), (top - whole.top()) / whole.height(),
+                   (right - left) / whole.width(), (bottom - top) / whole.height());
+    const PointF newCenter = rotated(center + PointF((left + right) / 2, (top + bottom) / 2), center, object->rotation);
+    m_rect = RectF(newCenter.x() - (right - left) / 2, newCenter.y() - (bottom - top) / 2, right - left, bottom - top);
+}
+
+void FreeBlocksTool::movePictureTo(const PointF& pos)
+{
+    const PageObject* object = selectedObject();
+    if (!object) {
+        return;
+    }
+    const RectF& crop = object->crop;
+    const PointF d = rotated(pos - m_pressPos, PointF(), -object->rotation);
+    m_crop = RectF(std::clamp(crop.x() - d.x() * crop.width() / m_startRect.width(), 0.0, std::max(1.0 - crop.width(), 0.0)),
+                   std::clamp(crop.y() - d.y() * crop.height() / m_startRect.height(), 0.0, std::max(1.0 - crop.height(), 0.0)),
+                   crop.width(), crop.height());
 }
 
 void FreeBlocksTool::addImage(const ByteArray& data)
 {
-    const QImage image = QImage::fromData(data.toQByteArrayNoCopy());
+    const QSize image = imageSize(data);
     const Page* page = currentPage();
-    if (image.isNull() || !page) {
+    if (image.isEmpty() || !page) {
         return;
     }
     // In the middle, at most half of the page
@@ -2074,10 +2324,9 @@ void FreeBlocksTool::setBackgroundProperties(const QVariantMap& values)
 
 void FreeBlocksTool::chooseBackgroundImage()
 {
-    const io::path_t path = m_callbacks.selectImage();
-    if (!path.empty()) {
-        setBackgroundProperties({ { "image", path.toQString() } });
-    }
+    selectImage([this](const QString& path) {
+        setBackgroundProperties({ { "image", path } });
+    });
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -2471,13 +2720,25 @@ void FreeBlocksTool::pointerPress(const PointF& pos, Qt::KeyboardModifiers modif
         const std::vector<PointF> points = handles();
         for (size_t i = 0; i < points.size(); ++i) {
             if (distance(points[i], pos) <= handleRadius() * 1.8) {
-                m_action = i == ROTATE_HANDLE ? Action::Rotate : Action::Resize;
+                m_action = m_cropping ? Action::Crop : i == ROTATE_HANDLE ? Action::Rotate : Action::Resize;
                 m_handle = i;
                 const System* system = selectedSystem();
                 m_startRect = m_rect = system ? blockRect(system) : objectRect(*selectedObject());
                 m_angle = system ? 0.0 : selectedObject()->rotation;
                 return;
             }
+        }
+
+        if (m_cropping) {
+            const PageObject* object = selectedObject();
+            const RectF rect = object ? objectRect(*object) : RectF();
+            if (object && rect.contains(rotated(pos, rect.center(), -object->rotation))) {
+                m_action = Action::MovePicture;
+                m_startRect = m_rect = rect;
+                m_crop = object->crop;
+                return;
+            }
+            setCropping(false);
         }
 
         if (InstrumentName* name = objectAt(pos, false) < 0 ? nameAt(pos) : nullptr) {
@@ -2491,16 +2752,19 @@ void FreeBlocksTool::pointerPress(const PointF& pos, Qt::KeyboardModifiers modif
             return;
         }
 
-        Item item { false, objectAt(pos, false) };
-        if (item.id < 0) {
-            if (const System* system = systemAt(pos)) {
-                item = itemOf(system);
-            } else {
-                item.id = objectAt(pos, true);
+        m_addToSelection = modifiers & (Qt::ShiftModifier | Qt::ControlModifier);
+
+        // What is selected can be moved also if there is something over it
+        const std::vector<Item> items = itemsAt(pos);
+        Item item = items.empty() ? Item() : items.front();
+        m_wasSelected = false;
+        if (!m_addToSelection) {
+            const auto it = std::find_if(items.begin(), items.end(), [this](const Item& i) { return isSelected(i); });
+            if (it != items.end()) {
+                item = *it;
+                m_wasSelected = withGroups({ item }).size() == m_selection.size();
             }
         }
-
-        m_addToSelection = modifiers & (Qt::ShiftModifier | Qt::ControlModifier);
         m_pressed = item;
         if (item.id >= 0) {
             const std::vector<Item> items = withGroups({ item });
@@ -2616,6 +2880,12 @@ void FreeBlocksTool::pointerMove(const PointF& pos, Qt::KeyboardModifiers modifi
         m_rect = RectF(m_pressPos.x(), m_pressPos.y(), delta.x(), delta.y()).normalized();
         break;
     }
+    case Action::Crop:
+        cropTo(pos);
+        break;
+    case Action::MovePicture:
+        movePictureTo(pos);
+        break;
     case Action::Marquee:
         m_rect = RectF(m_pressPos.x(), m_pressPos.y(), delta.x(), delta.y()).normalized();
         break;
@@ -2684,6 +2954,13 @@ PageObject FreeBlocksTool::beingChanged(const PageObject& object) const
         break;
     case Action::Rotate:
         result.rotation = m_angle;
+        break;
+    case Action::Crop:
+        result.rect = scaled(m_rect.translated(PointF() - pagePos(object)), 1.0 / DPMM);
+        result.crop = m_crop;
+        break;
+    case Action::MovePicture:
+        result.crop = m_crop;
         break;
     default:
         break;
@@ -2926,6 +3203,8 @@ void FreeBlocksTool::pointerRelease(const PointF&)
         const std::vector<Item> items = withGroups({ m_pressed });
         if (items.size() != m_selection.size()) {
             select(items);
+        } else if (m_wasSelected) {
+            selectBelow();
         }
     }
 
@@ -2946,12 +3225,13 @@ void FreeBlocksTool::doubleClick(const PointF& pos)
     m_action = Action::None;
     int index = objectAt(pos, false);
     if (index < 0) {
-        if (systemAt(pos)) {
+        const System* system = systemAt(pos);
+        index = objectAt(pos, true);
+        if (system && (index < 0 || isOnStaffLines(system, pos))) {
             setActive(false);
             m_inStaff = true;
             return;
         }
-        index = objectAt(pos, true);
     }
     if (index < 0) {
         index = objectAt(pos, false, true);
@@ -2993,6 +3273,52 @@ InstrumentName* FreeBlocksTool::movedName() const
         }
     }
     return nullptr;
+}
+
+bool FreeBlocksTool::canSelectBelow() const
+{
+    return m_active && m_selection.size() == 1 && itemsAt(m_pressPos).size() > 1;
+}
+
+void FreeBlocksTool::selectBelow()
+{
+    const std::vector<Item> items = itemsAt(m_pressPos);
+    const auto it = std::find_if(items.begin(), items.end(), [this](const Item& item) { return isSelected(item); });
+    if (items.size() > 1 && it != items.end()) {
+        select(withGroups({ std::next(it) == items.end() ? items.front() : *std::next(it) }));
+    }
+}
+
+void FreeBlocksTool::openContextMenu(const std::optional<PointF>& pos)
+{
+    if (!score() || m_action != Action::None) {
+        return;
+    }
+    finishTextEditing();
+    setCropping(false);
+    if (m_insertType != Select) {
+        m_insertType = Select;
+    }
+
+    PointF at;
+    if (pos) {
+        at = m_pressPos = *pos;
+        if (const Page* page = pageAt(at)) {
+            m_page = int(score()->pageIdx(page));
+        }
+        const std::vector<Item> items = itemsAt(at);
+        if (items.empty()) {
+            select({});
+        } else if (std::none_of(items.begin(), items.end(), [this](const Item& item) { return isSelected(item); })) {
+            select(withGroups({ items.front() }));
+        }
+    } else if (!m_selection.empty()) {
+        at = m_pressPos = boundsOf(m_selection).center();
+    } else if (const Page* page = currentPage()) {
+        at = page->pos() + PointF(page->width() / 2, page->height() / 4);
+    }
+    emit changed();
+    emit contextMenuRequested(m_callbacks.toView(at));
 }
 
 bool FreeBlocksTool::isPointerDown() const
@@ -3052,7 +3378,7 @@ bool FreeBlocksTool::acceptsKey(int key, Qt::KeyboardModifiers modifiers) const
     case Qt::Key_F2:
     case Qt::Key_Return:
     case Qt::Key_Enter:
-        return selectedObject() && selectedObject()->canHaveText();
+        return m_cropping || (selectedObject() && selectedObject()->canHaveText());
     default:
         return isNoteInputKey(key, modifiers);
     }
@@ -3071,6 +3397,8 @@ bool FreeBlocksTool::keyPress(int key, Qt::KeyboardModifiers modifiers)
             m_action = Action::None;
             m_guides.clear();
             m_callbacks.repaint();
+        } else if (m_cropping) {
+            setCropping(false);
         } else if (m_insertType != Select) {
             setInsertType(Select);
         } else if (!m_selection.empty()) {
@@ -3123,7 +3451,11 @@ bool FreeBlocksTool::keyPress(int key, Qt::KeyboardModifiers modifiers)
     case Qt::Key_F2:
     case Qt::Key_Return:
     case Qt::Key_Enter:
-        startTextEditing();
+        if (m_cropping) {
+            setCropping(false);
+        } else {
+            startTextEditing();
+        }
         return true;
     case Qt::Key_Left:
         offset = PointF(-step, 0.0);
@@ -3208,6 +3540,36 @@ void FreeBlocksTool::paintGrids(Painter* painter) const
     }
 }
 
+//! The whole picture, darker where it is not seen
+void FreeBlocksTool::paintCropping(Painter* painter, const PageObject& object) const
+{
+    PageObject seen = beingChanged(object);
+    seen.opacity = 1.0;
+    seen.shadow = false;
+    PageObject whole = wholePicture(seen);
+    whole.color = Color(0, 0, 0, 0);
+
+    painter->save();
+    painter->translate(pagePos(object));
+    rendering::score::paintPageObject(painter, whole, {});
+    painter->translate(seen.rect.center() * DPMM);
+    painter->rotate(seen.rotation);
+
+    const RectF in(-seen.rect.width() * DPMM / 2, -seen.rect.height() * DPMM / 2, seen.rect.width() * DPMM, seen.rect.height() * DPMM);
+    const double w = in.width() / seen.crop.width();
+    const double h = in.height() / seen.crop.height();
+    const RectF out(in.left() - seen.crop.x() * w, in.top() - seen.crop.y() * h, w, h);
+    const Brush veil(Color(0, 0, 0, 150));
+    painter->fillRect(RectF(out.left(), out.top(), w, in.top() - out.top()), veil);
+    painter->fillRect(RectF(out.left(), in.bottom(), w, out.bottom() - in.bottom()), veil);
+    painter->fillRect(RectF(out.left(), in.top(), in.left() - out.left(), in.height()), veil);
+    painter->fillRect(RectF(in.right(), in.top(), out.right() - in.right(), in.height()), veil);
+    painter->setBrush(BrushStyle::NoBrush);
+    painter->setPen(Pen(FRAME_COLOR, 1.5 / std::max(m_callbacks.scaling(), 0.01)));
+    painter->drawRect(in);
+    painter->restore();
+}
+
 void FreeBlocksTool::paint(Painter* painter) const
 {
     const Score* s = score();
@@ -3260,6 +3622,10 @@ void FreeBlocksTool::paint(Painter* painter) const
         painter->restore();
     }
 
+    if (const PageObject* object = m_cropping ? selectedObject() : nullptr) {
+        paintCropping(painter, *object);
+    }
+
     if (m_action == Action::None) {
         const std::vector<PointF> points = handles();
         if (points.size() > ROTATE_HANDLE) {
@@ -3282,7 +3648,7 @@ void FreeBlocksTool::paint(Painter* painter) const
         painter->setPen(Pen(GUIDE_COLOR, 1.5 * px));
         painter->setBrush(Brush(fill));
         painter->drawRect(m_rect);
-    } else if (m_moved && m_action != Action::None) {
+    } else if (m_moved && m_action != Action::None && !m_cropping) {
         const PointF offset = m_rect.topLeft() - m_startRect.topLeft();
         for (const Item& item : m_selection) {
             if (const PageObject* object = objectOf(item)) {

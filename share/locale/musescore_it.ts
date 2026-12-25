@@ -29219,6 +29219,70 @@ If the issue persists, follow the steps at the troubleshooting link below.</sour
         <translation>Tieni premuto Alt per non agganciare</translation>
     </message>
     <message>
+        <source>Cut</source>
+        <translation>Taglia</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Incolla</translation>
+    </message>
+    <message>
+        <source>Add measures</source>
+        <translation>Aggiungi battute</translation>
+    </message>
+    <message>
+        <source>Add measures at the end of this staff</source>
+        <translation>Aggiungi battute alla fine di questo pentagramma</translation>
+    </message>
+    <message>
+        <source>Align</source>
+        <translation>Allinea</translation>
+    </message>
+    <message>
+        <source>Crop</source>
+        <translation>Ritaglia</translation>
+    </message>
+    <message>
+        <source>Crop: drag the handles, or the image under them</source>
+        <translation>Ritaglia: trascina le maniglie, o la foto sotto di esse</translation>
+    </message>
+    <message>
+        <source>Edit the text</source>
+        <translation>Modifica il testo</translation>
+    </message>
+    <message>
+        <source>Finish cropping</source>
+        <translation>Fine ritaglio</translation>
+    </message>
+    <message>
+        <source>Line style</source>
+        <translation>Tipo di linea</translation>
+    </message>
+    <message>
+        <source>Remove the crop</source>
+        <translation>Togli il ritaglio</translation>
+    </message>
+    <message>
+        <source>Replace the image…</source>
+        <translation>Sostituisci la foto…</translation>
+    </message>
+    <message>
+        <source>Restore the proportions</source>
+        <translation>Ripristina le proporzioni</translation>
+    </message>
+    <message>
+        <source>Select what is below</source>
+        <translation>Seleziona quello che sta sotto</translation>
+    </message>
+    <message>
+        <source>This image cannot be opened</source>
+        <translation>Questa immagine non si apre</translation>
+    </message>
+    <message>
+        <source>Write the music</source>
+        <translation>Scrivi la musica</translation>
+    </message>
+    <message>
         <source>Styles</source>
         <translation>Stili</translation>
     </message>

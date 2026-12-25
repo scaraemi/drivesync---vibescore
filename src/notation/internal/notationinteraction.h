@@ -198,6 +198,7 @@ public:
 
     void addBoxes(BoxType boxType, int count, AddBoxesTarget target) override;
     void addBoxes(BoxType boxType, int count, int beforeBoxIndex, bool moveSignaturesClef = true) override;
+    void addBoxes(BoxType boxType, int count, int beforeBoxIndex, bool moveSignaturesClef, bool joinPreviousBlock);
 
     void copySelection() override;
     void copyLyrics() override;
@@ -250,6 +251,7 @@ public:
     void setFreeBlockGroup(const mu::engraving::System* system, int group) override;
     void moveInstrumentName(mu::engraving::InstrumentName* name, const muse::PointF& offset) override;
     void setFreeBlockParts(const mu::engraving::System* system, const muse::String& parts) override;
+    void addMeasuresToFreeBlock(const mu::engraving::System* system, int count) override;
     void setFreeBlockTime(const mu::engraving::System* system, bool freeTime) override;
     void addBlankPage(const mu::engraving::Page* after) override;
     void removePage(const mu::engraving::Page* page) override;
