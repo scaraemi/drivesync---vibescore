@@ -552,6 +552,103 @@ Item {
                 }
             }
 
+            ToolButton {
+                id: metersButton
+
+                visible: root.hasBlock && !root.tool.blockFreeTime
+                text: qsTrc("notation", "Meters")
+                toolTipTitle: qsTrc("notation", "A different time signature for each instrument, at the same tempo")
+                accentButton: visible && root.tool.blockMeters.some(function(m) { return m.own })
+                navigation.row: 1
+                navigation.column: 3
+
+                onClicked: metersPopup.toggleOpened()
+
+                Connections {
+                    target: root.tool
+
+                    function onMetersRequested() {
+                        metersPopup.open()
+                    }
+                }
+
+                StyledPopupView {
+                    id: metersPopup
+
+                    contentWidth: metersColumn.width
+                    contentHeight: metersColumn.implicitHeight
+
+                    Column {
+                        id: metersColumn
+                        width: 380
+                        spacing: 8
+
+                        StyledTextLabel {
+                            width: parent.width
+                            horizontalAlignment: Text.AlignLeft
+                            wrapMode: Text.WordWrap
+                            maximumLineCount: 4
+                            text: qsTrc("notation", "Each instrument has its own barlines. A quarter note lasts the same in all of them. From this staff on, up to the next change.")
+                        }
+
+                        Repeater {
+                            // Only the ids: a change of the values must not make the rows again while the user edits them
+                            model: metersPopup.isOpened && root.hasBlock ? root.tool.blockMeters.length : 0
+
+                            Row {
+                                id: meterRow
+
+                                required property int index
+                                readonly property var meter: (root.hasBlock ? root.tool.blockMeters[index] : null)
+                                                             || { id: "", name: "", numerator: 4, denominator: 4, own: false }
+
+                                spacing: 6
+
+                                StyledTextLabel {
+                                    width: 120
+                                    height: 30
+                                    horizontalAlignment: Text.AlignLeft
+                                    text: meterRow.meter.name
+                                }
+
+                                IncrementalPropertyControl {
+                                    width: 70
+                                    currentValue: meterRow.meter.numerator
+                                    decimals: 0
+                                    step: 1
+                                    minValue: 1
+                                    maxValue: 63
+                                    onValueEdited: function(newValue) {
+                                        root.tool.setBlockMeter(meterRow.meter.id, newValue, meterRow.meter.denominator)
+                                    }
+                                }
+
+                                StyledTextLabel {
+                                    height: 30
+                                    text: "/"
+                                }
+
+                                StyledDropdown {
+                                    width: 70
+                                    model: [1, 2, 4, 8, 16, 32].map(function(n) { return { text: String(n), value: n } })
+                                    currentIndex: indexOfValue(meterRow.meter.denominator)
+                                    onActivated: function(index, value) {
+                                        root.tool.setBlockMeter(meterRow.meter.id, meterRow.meter.numerator, value)
+                                    }
+                                }
+
+                                FlatButton {
+                                    visible: meterRow.meter.own
+                                    icon: IconCode.UNDO
+                                    toolTipTitle: qsTrc("notation", "Like the score")
+                                    onClicked: root.tool.resetBlockMeter(meterRow.meter.id)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // Pictures
             ToolButton {
                 visible: root.hasObject && root.selectionCount === 1 && root.object.image === true

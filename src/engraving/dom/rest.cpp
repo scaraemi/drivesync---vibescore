@@ -365,14 +365,14 @@ bool Rest::isWholeRest() const
 {
     TDuration durType = durationType();
     return durType == DurationType::V_WHOLE
-           || (durType == DurationType::V_MEASURE && measure() && measure()->ticks() < Fraction(2, 1));
+           || (durType == DurationType::V_MEASURE && measure() && std::min(measure()->ticks(), ticks()) < Fraction(2, 1));
 }
 
 bool Rest::isBreveRest() const
 {
     TDuration durType = durationType();
     return durType == DurationType::V_BREVE
-           || (durType == DurationType::V_MEASURE && measure() && measure()->ticks() >= Fraction(2, 1));
+           || (durType == DurationType::V_MEASURE && measure() && std::min(measure()->ticks(), ticks()) >= Fraction(2, 1));
 }
 
 //---------------------------------------------------------

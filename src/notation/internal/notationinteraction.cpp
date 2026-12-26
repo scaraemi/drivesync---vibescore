@@ -93,6 +93,7 @@
 #include "engraving/editing/editpart.h"
 #include "engraving/dom/instrumentname.h"
 #include "engraving/editing/editfreeblocks.h"
+#include "engraving/editing/editmeters.h"
 #include "engraving/editing/editsystemlocks.h"
 #include "engraving/editing/splitjoinmeasure.h"
 #include "engraving/editing/transpose.h"
@@ -5341,6 +5342,25 @@ void NotationInteraction::addBoxes(BoxType boxType, int count, int beforeBoxInde
         score()->insertMeasure(elementType, beforeBox, options);
     }
 
+    if (boxType == BoxType::Measure) {
+        const Measure* lastAdded = beforeBox ? beforeBox->prevMeasure() : score()->lastMeasure();
+        if (lastAdded && lastAdded->isPolymetric()) {
+            // The measures are joined up to where the barlines of the instruments meet
+            const Fraction endTick = lastAdded->endTick();
+            const Fraction tick = endTick - lastAdded->ticks() * count;
+            const Measure* before = score()->tick2measure(tick)->prevMeasure();
+            EditMeters::arrange(score()->masterScore(), before ? before->tick() : tick);
+            apply();
+
+            Measure* first = score()->tick2measure(tick);
+            doSelect({ first }, SelectType::REPLACE);
+            showItem(first);
+            doSelect({ score()->tick2measure(endTick - Fraction::eps()) }, SelectType::RANGE);
+            notifyAboutSelectionChangedIfNeed();
+            return;
+        }
+    }
+
     apply();
 
     int indexOfFirstAddedMeasure = beforeBoxIndex >= 0 ? beforeBoxIndex : score()->measures()->size() - count;
@@ -6229,6 +6249,13 @@ void NotationInteraction::setFreeBlockTime(const System* system, bool freeTime)
 {
     startEdit(TranslatableString("undoableAction", "Block without measures"));
     EditFreeBlocks::setFreeTime(score(), system, freeTime);
+    apply();
+}
+
+void NotationInteraction::setFreeBlockMeter(const System* system, const std::vector<staff_idx_t>& staves, const Fraction& sig)
+{
+    startEdit(TranslatableString("undoableAction", "Meter of an instrument"));
+    EditFreeBlocks::setMeter(score(), system, staves, sig);
     apply();
 }
 

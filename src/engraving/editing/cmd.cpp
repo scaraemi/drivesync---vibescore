@@ -84,6 +84,7 @@
 #include "../dom/tuplet.h"
 #include "../dom/utils.h"
 
+#include "editmeters.h"
 #include "editchord.h"
 #include "editnote.h"
 #include "editproperty.h"
@@ -421,6 +422,8 @@ void Score::endCmd(bool rollback, bool layoutAllParts)
 
     if (rollback) {
         undoStack()->activeCommand()->unwind();
+    } else {
+        EditMeters::splitAtBarlines(masterScore());
     }
 
     update(false, layoutAllParts);
@@ -1108,12 +1111,16 @@ Segment* Score::setNoteRest(Segment* segment, track_idx_t track, NoteVal nval, F
         if (track % VOICES) {
             expandVoice(segment, track);
         }
-        if (targetIsRest && !cr->isRest()) {
+        if (targetIsRest && cr && !cr->isRest()) {
             undoRemoveElement(cr);
             segment = addRest(segment, track, cr->ticks(), cr->tuplet())->segment();
         }
         // the returned gap ends at the measure boundary or at tuplet end
-        Fraction dd = makeGap(segment, track, sd, tuplet);
+        // and at the barlines of a staff with other measures
+        const bool polymetric = !tuplet && segment->measure()->isPolymetric();
+        const Staff* noteStaff = staff(track2staff(track));
+        const Staff::MeterBar meterBar = polymetric ? noteStaff->meterBar(segment->measure(), tick) : Staff::MeterBar();
+        Fraction dd = makeGap(segment, track, polymetric ? std::min(sd, meterBar.end - tick) : sd, tuplet);
 
         if (dd.isZero()) {
             LOGD("cannot get gap at %d type: %d/%d", tick.ticks(), sd.numerator(),
@@ -1124,7 +1131,9 @@ Segment* Score::setNoteRest(Segment* segment, track_idx_t track, NoteVal nval, F
         measure = segment->measure();
         Fraction timeStretch = staff(track2staff(track))->timeStretch(tick);
         std::vector<TDuration> dl;
-        if (rhythmic) {
+        if (rhythmic && polymetric) {
+            dl = EditMeters::durations(noteStaff, measure, tick, dd, isRest, 1);
+        } else if (rhythmic) {
             dl = toRhythmicDurationList(dd, isRest, segment->rtick() * timeStretch, sigmap()->timesig(
                                             tick).nominal(), measure, 1, timeStretch);
         } else {
@@ -1140,7 +1149,7 @@ Segment* Score::setNoteRest(Segment* segment, track_idx_t track, NoteVal nval, F
                 nr = ncr = Factory::createRest(this->dummy()->segment());
                 nr->setTrack(track);
                 ncr->setDurationType(d);
-                ncr->setTicks(d.isMeasure() ? measure->ticks() * timeStretch : d.fraction());
+                ncr->setTicks(d.isMeasure() ? (polymetric ? dd : measure->ticks() * timeStretch) : d.fraction());
             } else {
                 nr = note = Factory::createNote(this->dummy()->chord());
 
@@ -1216,7 +1225,9 @@ Segment* Score::setNoteRest(Segment* segment, track_idx_t track, NoteVal nval, F
         // if the cr was too big for the tuplet, get the next tuplet so we can spill into that one
         tuplet = cr && cr->tuplet() ? cr->tuplet() : nullptr;
         if (!cr) {
-            if (track % VOICES) {
+            if ((track % VOICES) && segment->rtick().isNotZero()) {
+                LOGD("other measures in this staff: the voice goes on");
+            } else if (track % VOICES) {
                 cr = addRest(segment, track, TDuration(DurationType::V_MEASURE), 0);
             } else {
                 LOGD("no rest in voice 0");
@@ -1414,7 +1425,11 @@ Fraction Score::makeGap(Segment* segment, track_idx_t track, const Fraction& _sd
                 TimeSig* timeSig = stf->timeSig(tick);
                 TimeSigFrac refTimeSig = timeSig ? timeSig->sig() : sigmap()->timesig(tick).nominal();
                 Fraction rTickStart = (tick - measure->tick()) * stf->timeStretch(tick);
-                dList = toRhythmicDurationList(rd, true, rTickStart, refTimeSig, measure, 0, stf->timeStretch(tick));
+                if (measure->isPolymetric()) {
+                    dList = EditMeters::durations(stf, measure, tick, rd, true, 0);
+                } else {
+                    dList = toRhythmicDurationList(rd, true, rTickStart, refTimeSig, measure, 0, stf->timeStretch(tick));
+                }
             }
             if (dList.empty()) {
                 break;

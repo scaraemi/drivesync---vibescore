@@ -111,12 +111,17 @@ BeamMode Groups::baseBeamMode(const ChordRest* cr, const ChordRest* prev)
     }
     assert(cr->staff());
 
+    const Fraction rtick = Staff::rtickInBar(cr);
+    if (rtick.isZero() && cr->rtick().isNotZero()) {
+        return BeamMode::BEGIN; // after a barline of this staff only
+    }
+
     // we need to figure out the longest note value beat upon which cr falls in the measure
     Fraction maxTickLen = std::max(cr->ticks(), prev ? prev->ticks() : Fraction());
     Fraction smallestTickLen = Fraction(1, 8); // start with 8th
     Fraction tickLenLimit = Fraction(1, 32); // only check up to 32nds because that's all thats available
                                              // in timesig properties
-    while (smallestTickLen > maxTickLen || cr->rtick().ticks() % smallestTickLen.ticks() != 0) {
+    while (smallestTickLen > maxTickLen || rtick.ticks() % smallestTickLen.ticks() != 0) {
         smallestTickLen /= 2; // proceed to 16th, 32nd, etc
         if (smallestTickLen < tickLenLimit) {
             smallestTickLen = cr->ticks();
@@ -128,7 +133,7 @@ BeamMode Groups::baseBeamMode(const ChordRest* cr, const ChordRest* prev)
     TDuration crDuration = cr->durationType();
     const Groups& g = cr->staff()->group(cr->tick());
     Fraction stretch = cr->staff()->timeStretch(cr->tick());
-    Fraction tick = cr->rtick() * stretch + cr->measure()->anacrusisOffset();
+    Fraction tick = rtick * stretch + cr->measure()->anacrusisOffset();
 
     // We can choose to break beams based on its place in the measure, or by its duration. These
     // can be consolidated mostly, with bias towards its duration.

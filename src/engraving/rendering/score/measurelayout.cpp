@@ -993,6 +993,8 @@ void MeasureLayout::layoutMeasure(MeasureBase* currentMB, LayoutContext& ctx)
     // This must happen before cmdUpdateNotes
     checkStaffMoveValidity(measure, ctx);
 
+    createMeterBarLines(measure, ctx);
+
     // ---- Modify DOM ----
     ModifyDom::setCrossMeasure(measure, ctx);
     ModifyDom::connectTremolo(measure);
@@ -1192,6 +1194,10 @@ int MeasureLayout::adjustMeasureNo(MeasureBase* m, int measureNo)
     m->setNo(measureNo);
     if (!m->irregular()) {          // don’t count measure
         ++measureNo;
+        if (m->isMeasure() && toMeasure(m)->isPolymetric()) { // it can hold more than one of its time signature
+            const Fraction bars = m->ticks() / toMeasure(m)->timesig();
+            measureNo += std::max(bars.numerator() / bars.denominator() - 1, 0);
+        }
     }
 
     const LayoutBreak* layoutBreak = m->sectionBreakElement();
@@ -1412,6 +1418,11 @@ MeasureLayout::MeasureStartEndPos MeasureLayout::getMeasureStartEndPos(const Mea
             break;
         }
 
+        const EngravingItem* meterBarLine = s2->segmentType() == SegmentType::BarLine ? s2->element(staffIdx * VOICES) : nullptr;
+        if (meterBarLine && !meterBarLine->ldata()->isSkipDraw() && measure->isPolymetric()) {
+            break;
+        }
+
         if (!modernMMRest
             && (s2->isClefRepeatAnnounceType() || (s2->isTimeSigRepeatAnnounceType() && !s2->hasTimeSigAboveStaves())
                 || s2->isKeySigRepeatAnnounceType() || s2->isEndBarLineType()) && s2->element(staffIdx * VOICES)) {
@@ -1420,6 +1431,12 @@ MeasureLayout::MeasureStartEndPos MeasureLayout::getMeasureStartEndPos(const Mea
     }
 
     double x1 = 0.0;
+    if (firstCrSeg->rtick().isNotZero() && measure->isPolymetric()) {
+        // The rest of a measure of this staff only
+        const Segment* barLine = measure->findSegmentR(SegmentType::BarLine, firstCrSeg->rtick());
+        x1 = barLine && barLine->element(staffIdx * VOICES) ? barLine->x() + barLine->minRight() : firstCrSeg->x();
+        s1 = nullptr;
+    }
     while (s1) {
         if (!s1->hasTimeSigAboveStaves() && !s1->allElementsInvisible()) {
             x1 = std::max(x1, s1->x() + s1->minRight());
@@ -1579,6 +1596,45 @@ void MeasureLayout::barLinesSetSpan(Segment* seg, LayoutContext& ctx)
             ctx.mutDom().addElement(bl);
         }
         track += VOICES;
+    }
+}
+
+//! The barlines of the staves with other meters, inside the measure (see Staff::meterBar)
+void MeasureLayout::createMeterBarLines(Measure* m, LayoutContext& ctx)
+{
+    if (m->isPolymetric()) {
+        const size_t nstaves = ctx.dom().nstaves();
+        for (staff_idx_t staffIdx = 0; staffIdx < nstaves; ++staffIdx) {
+            const Staff* staff = ctx.dom().staff(staffIdx);
+            for (Fraction tick = staff->meterBar(m, m->tick()).end; tick < m->endTick(); tick = staff->meterBar(m, tick).end) {
+                Segment* seg = m->getSegmentR(SegmentType::BarLine, tick - m->tick());
+                BarLine* bl = toBarLine(seg->element(staffIdx * VOICES));
+                if (!bl) {
+                    bl = Factory::createBarLine(seg);
+                    bl->setParent(seg);
+                    bl->setTrack(staffIdx * VOICES);
+                    bl->setGenerated(true);
+                    seg->add(bl);
+                }
+                if (bl->generated()) {
+                    const Staff* next = staffIdx + 1 < nstaves ? ctx.dom().staff(staffIdx + 1) : nullptr;
+                    bl->setSpanStaff(staff->barLineSpan() && next && next->isMeterBarline(m, tick));
+                    bl->setSpanFrom(staff->barLineFrom());
+                    bl->setSpanTo(staff->barLineTo());
+                }
+            }
+        }
+    }
+
+    for (Segment* seg = m->first(SegmentType::BarLine); seg; seg = seg->next(SegmentType::BarLine)) {
+        bool isSeen = false;
+        for (EngravingItem* e : seg->elist()) {
+            if (e && e->isBarLine()) {
+                TLayout::layoutBarLine(toBarLine(e), toBarLine(e)->mutldata(), ctx);
+                isSeen |= !e->ldata()->isSkipDraw();
+            }
+        }
+        seg->setEnabled(isSeen);
     }
 }
 

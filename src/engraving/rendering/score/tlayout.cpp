@@ -1021,9 +1021,31 @@ static double barLineWidth(const BarLine* item, const MStyle& style, double dotW
     return w;
 }
 
+//! When the instruments have different meters, each staff shows only the barlines of its measures
+static bool isBarLineOfOtherMeter(const BarLine* item)
+{
+    const Segment* segment = item->segment();
+    const Measure* measure = segment ? segment->measure() : nullptr;
+    if (!measure || !item->staff()) {
+        return false;
+    }
+    if (segment->segmentType() == SegmentType::BarLine) {
+        return item->generated() && (!measure->isPolymetric() || !item->staff()->isMeterBarline(measure, segment->tick()));
+    }
+    return segment->segmentType() == SegmentType::EndBarLine && item->barLineType() == BarLineType::NORMAL
+           && measure->nextMeasure() && measure->isPolymetric() && !item->staff()->isMeterBarline(measure, measure->endTick());
+}
+
 void TLayout::layoutBarLine(const BarLine* item, BarLine::LayoutData* ldata, const LayoutContext& ctx)
 {
     LAYOUT_CALL_ITEM(item);
+
+    if (isBarLineOfOtherMeter(item)) {
+        ldata->setPos(PointF());
+        ldata->setBbox(RectF());
+        ldata->setIsSkipDraw(true);
+        return;
+    }
 
     // barlines hidden on this staff
     if (item->staff() && item->segment()) {

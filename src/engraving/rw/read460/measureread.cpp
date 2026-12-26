@@ -383,7 +383,7 @@ void MeasureRead::readVoice(Measure* measure, XmlReader& e, ReadContext& ctx, in
                     measure->setEndOfMeasureChange(true);
                 }
 
-                if (currTick == measure->tick()) {
+                if (currTick == measure->tick() && !ts->ownMeter()) {
                     timeStretch = ts->stretch().reduced();
                     measure->m_timesig = ts->sig() / timeStretch;
 
@@ -392,7 +392,7 @@ void MeasureRead::readVoice(Measure* measure, XmlReader& e, ReadContext& ctx, in
                     }
                 }
 
-                if (currTick > measure->tick()) {
+                if (currTick > measure->tick() && !ts->ownMeter()) {
                     ctx.setTimeSigForNextMeasure(ts->sig() / ts->stretch().reduced());
                 }
             }

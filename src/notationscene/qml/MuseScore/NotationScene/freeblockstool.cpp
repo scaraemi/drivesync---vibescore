@@ -1131,6 +1131,93 @@ void FreeBlocksTool::setBlockPartShown(const QString& id, bool shown)
     interaction()->setFreeBlockParts(system, String::fromQString(ids.join(',')));
 }
 
+QVariantList FreeBlocksTool::blockMeters() const
+{
+    QVariantList result;
+    const System* system = selectedSystem();
+    const Measure* measure = system ? system->firstMeasure() : nullptr;
+    if (!measure || blockFreeTime()) {
+        return result;
+    }
+    for (const QVariant& item : blockParts()) {
+        const QVariantMap map = item.toMap();
+        const Part* part = map["shown"].toBool() ? partById(map["id"].toString()) : nullptr;
+        if (!part || part->nstaves() == 0) {
+            continue;
+        }
+        const Fraction sig = part->staff(0)->meterSig(measure);
+        result << QVariantMap {
+            { "id", map["id"] },
+            { "name", map["name"] },
+            { "numerator", sig.numerator() },
+            { "denominator", sig.denominator() },
+            { "own", !sig.identical(measure->timesig()) }
+        };
+    }
+    return result;
+}
+
+const Part* FreeBlocksTool::partById(const QString& id) const
+{
+    for (const Part* part : score()->parts()) {
+        if (QString::number(part->id().toUint64()) == id) {
+            return part;
+        }
+    }
+    return nullptr;
+}
+
+void FreeBlocksTool::changeBlockMeter(const QString& partId, const Fraction& sig)
+{
+    const System* system = selectedSystem();
+    if (!system || !system->firstMeasure() || !partById(partId)) {
+        return;
+    }
+    const Fraction tick = system->firstMeasure()->tick();
+
+    // From 4/4 to 7/8 there are other meters on the way: only the last one is a change of the music
+    INotationUndoStackPtr stack = m_callbacks.notation()->undoStack();
+    if (m_meterChange.undoIndex > 0 && m_meterChange.undoIndex == stack->currentStateIndex()
+        && m_meterChange.partId == partId && m_meterChange.tick == tick
+        && stack->topMostUndoActionName() == TranslatableString("undoableAction", "Meter of an instrument")) {
+        stack->undo(nullptr);
+        system = selectedSystem();
+    }
+    m_meterChange = MeterChange();
+
+    const Part* part = system ? partById(partId) : nullptr;
+    if (!part) {
+        emit changed();
+        return;
+    }
+    const size_t undoIndex = stack->currentStateIndex();
+
+    std::vector<staff_idx_t> staves;
+    for (const Staff* staff : part->staves()) {
+        staves.push_back(staff->idx());
+    }
+    interaction()->setFreeBlockMeter(system, staves, sig);
+    if (stack->currentStateIndex() == undoIndex + 1) {
+        m_meterChange = { partId, tick, undoIndex + 1 };
+    }
+    emit changed();
+}
+
+void FreeBlocksTool::setBlockMeter(const QString& partId, int numerator, int denominator)
+{
+    changeBlockMeter(partId, Fraction(std::clamp(numerator, 1, 63), std::clamp(denominator, 1, 64)));
+}
+
+void FreeBlocksTool::resetBlockMeter(const QString& partId)
+{
+    changeBlockMeter(partId, Fraction(0, 1));
+}
+
+void FreeBlocksTool::openMeters()
+{
+    emit metersRequested();
+}
+
 void FreeBlocksTool::selectInstruments()
 {
     m_partsBefore = partIds();
@@ -2544,6 +2631,11 @@ FreeBlocksTool::MusicGrid FreeBlocksTool::musicGridOf(const System* system) cons
         const double x = m->canvasPos().x();
         grid.barlines.push_back(x);
         grid.barlines.push_back(x + m->width());
+        for (const Segment* s2 = m->first(SegmentType::BarLine); s2; s2 = s2->next(SegmentType::BarLine)) {
+            if (s2->enabled()) { // of some instruments only: see Staff::meterBar
+                grid.barlines.push_back(x + s2->x());
+            }
+        }
 
         std::map<int, double> known; // from the start of the measure
         for (const Segment* segment = m->first(SegmentType::ChordRest); segment; segment = segment->next(SegmentType::ChordRest)) {

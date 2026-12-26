@@ -70,6 +70,7 @@ class FreeBlocksTool : public QObject
 
     Q_PROPERTY(bool hasBlock READ hasBlock NOTIFY changed) // only one, and nothing else
     Q_PROPERTY(bool blockFreeTime READ blockFreeTime WRITE setBlockFreeTime NOTIFY changed)
+    Q_PROPERTY(QVariantList blockMeters READ blockMeters NOTIFY changed) // { id, name, numerator, denominator, own }
     Q_PROPERTY(QVariantList blockParts READ blockParts NOTIFY changed) // { id, name, shown }
 
     Q_PROPERTY(bool hasObject READ hasObject NOTIFY changed)
@@ -157,6 +158,11 @@ public:
     void setBlockFreeTime(bool freeTime);
     QVariantList blockParts() const;
     Q_INVOKABLE void setBlockPartShown(const QString& id, bool shown);
+    //! The time signature of each instrument of the block. "own": it is not that of the score, the barlines do not meet
+    QVariantList blockMeters() const;
+    Q_INVOKABLE void setBlockMeter(const QString& partId, int numerator, int denominator);
+    Q_INVOKABLE void resetBlockMeter(const QString& partId);
+    Q_INVOKABLE void openMeters();
     Q_INVOKABLE void selectInstruments();
     Q_INVOKABLE void addMeasures(int count);
     Q_INVOKABLE void writeMusic(); // in the selected staff, like a double click
@@ -246,6 +252,7 @@ signals:
     void textEditingChanged();
     void textFocusRequested();
     void contextMenuRequested(const QPointF& viewPos);
+    void metersRequested();
 
 private:
     enum class Action {
@@ -324,6 +331,8 @@ private:
     void create();
     muse::String partsOfNewBlock() const;
     QStringList partIds() const;
+    const mu::engraving::Part* partById(const QString& id) const;
+    void changeBlockMeter(const QString& partId, const mu::engraving::Fraction& sig);
     void showAddedParts();
     void setObjects(const std::vector<mu::engraving::PageObject>& objects);
     void addObject(const mu::engraving::PageObject& object);
@@ -364,6 +373,14 @@ private:
     int m_align = 0;
 
     int m_editedObject = -1;
+    //! The last change of a meter: the next one of the same instrument takes its place
+    struct MeterChange {
+        QString partId;
+        mu::engraving::Fraction tick;
+        size_t undoIndex = 0; // 0: none
+    };
+    MeterChange m_meterChange;
+
     bool m_newText = false;     // the box has just been drawn
     size_t m_undoBeforeText = 0;
     double m_textScale = 1.0;   // pixels in a point

@@ -109,6 +109,11 @@ public:
     const Groups& groups() const { return m_groups; }
     void setGroups(const Groups& e) { m_groups = e; }
 
+    //! Of this staff only, with the same note values as the others: its barlines are where its own measures end,
+    //! not where the measures of the score do (see Staff::meterBar)
+    bool ownMeter() const { return m_ownMeter; }
+    void setOwnMeter(bool v) { m_ownMeter = v; }
+
     bool isLocal() const { return m_stretch != Fraction(1, 1); }
 
     PointF staffOffset() const override;
@@ -159,6 +164,7 @@ private:
 
     ScaleF m_scale = ScaleF(1.0, 1.0);
     TimeSigType m_timeSigType = TimeSigType::NORMAL;
+    bool m_ownMeter = false;
     bool m_showCourtesySig = false;
     bool m_largeParentheses = false;
 };

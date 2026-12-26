@@ -389,6 +389,8 @@ AccidentalVal Measure::findAccidental(Note* note) const
     Staff* vStaff = chord->score()->staff(chord->vStaffIdx());
     AccidentalState tversatz;    // state of already set accidentals for this measure
     tversatz.init(vStaff->keySigEvent(tick()));
+    const bool polymetric = isPolymetric();
+    Fraction barStart = tick();
 
     track_idx_t startTrack = vStaff->part()->startTrack();
     track_idx_t mainTrack = chord->vStaffIdx() * VOICES;
@@ -402,6 +404,10 @@ AccidentalVal Measure::findAccidental(Note* note) const
             }
             tversatz.init(vStaff->keySigEvent(segment->tick()));
         } else if (segment->segmentType() == SegmentType::ChordRest) {
+            if (polymetric && vStaff->meterBar(this, segment->tick()).start > barStart) {
+                barStart = vStaff->meterBar(this, segment->tick()).start;
+                tversatz.init(vStaff->keySigEvent(segment->tick()));
+            }
             for (track_idx_t track = startTrack; track < endTrack; ++track) {
                 EngravingItem* e = segment->element(track);
                 if (!e || !e->isChord()) {
@@ -468,7 +474,13 @@ AccidentalVal Measure::findAccidental(Segment* s, staff_idx_t staffIdx, int line
     SegmentType st = SegmentType::ChordRest;
     track_idx_t startTrack = staff->part()->startTrack();
     track_idx_t endTrack = staff->part()->endTrack();
+    const bool polymetric = isPolymetric();
+    Fraction barStart = tick();
     for (Segment* segment = first(st); segment; segment = segment->next(st)) {
+        if (polymetric && staff->meterBar(this, segment->tick()).start > barStart) {
+            barStart = staff->meterBar(this, segment->tick()).start;
+            tversatz.init(staff->keySigEvent(segment->tick()));
+        }
         if (segment == s && staff->isPitchedStaff(tick())) {
             ClefType clef = staff->clef(s->tick());
             int l = relStep(line, clef);
@@ -1258,7 +1270,7 @@ void Measure::cmdAddStaves(staff_idx_t sStaff, staff_idx_t eStaff, bool createRe
 
     for (staff_idx_t staffIdx : sl) {
         if (createRest) {
-            score()->setRest(tick(), staffIdx * VOICES, ticks(), false, 0, m_timesig == ticks());
+            score()->setRest(tick(), staffIdx * VOICES, ticks(), false, 0, m_timesig == ticks() || isPolymetric());
         }
 
         // replicate time signature
@@ -1283,6 +1295,10 @@ void Measure::cmdAddStaves(staff_idx_t sStaff, staff_idx_t eStaff, bool createRe
                 timesig->setTrack(staffIdx * VOICES);
                 timesig->setParent(ts);
                 timesig->setSig(ots->sig(), ots->timeSigType());
+                if (ots->ownMeter()) { // of that instrument only
+                    timesig->setSig(m_timesig);
+                    timesig->setOwnMeter(false);
+                }
                 score()->undoAddElement(timesig);
                 if (constructed) {
                     delete ots;
@@ -2557,8 +2573,32 @@ bool Measure::isCutawayClef(staff_idx_t staffIdx) const
 //    rests.
 //---------------------------------------------------------
 
+bool Measure::isPolymetric() const
+{
+    if (isMMRest()) {
+        return false;
+    }
+    bool own = false;
+    for (const Staff* staff : score()->staves()) {
+        const TimeSig* ts = staff->timeSig(tick());
+        if (ts && ts->ownMeter()) {
+            own = true;
+            break;
+        }
+    }
+    if (!own) {
+        return false;
+    }
+    const SystemLock* lock = systemLock();
+    return !lock || !lock->startMB()->freeBlockTime(); // without measures: no barlines at all
+}
+
 bool Measure::isFullMeasureRest() const
 {
+    if (isPolymetric()) {
+        return false;
+    }
+
     track_idx_t strack = 0;
     track_idx_t etrack = score()->nstaves() * VOICES;
 

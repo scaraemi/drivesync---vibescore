@@ -198,6 +198,11 @@ static size_t nextVisibleSpannedStaff(const BarLine* bl)
     Segment* segment = bl->segment();
     for (size_t i = staffIdx + 1; i < nstaves; ++i) {
         Staff* s = score->staff(i);
+        if (s->part()->show() && bl->barLineType() == BarLineType::NORMAL && bl->measure()->isPolymetric()
+            && segment->isEndBarLineType() && bl->measure()->nextMeasure()
+            && !s->isMeterBarline(bl->measure(), segment->tick())) {
+            break; // that staff has no barline here
+        }
         if (s->part()->show()) {
             // span/show bar line if this measure is visible
             if (bl->measure()->visible(i)) {

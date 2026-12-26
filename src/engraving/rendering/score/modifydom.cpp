@@ -80,6 +80,7 @@ void ModifyDom::connectTremolo(Measure* m)
 
 void ModifyDom::cmdUpdateNotes(const Measure* measure, const DomAccessor& dom)
 {
+    const bool polymetric = measure->isPolymetric();
     for (staff_idx_t staffIdx = 0; staffIdx < dom.nstaves(); ++staffIdx) {
         const Staff* staff = dom.staff(staffIdx);
         if (!staff->show()) {
@@ -109,6 +110,7 @@ void ModifyDom::cmdUpdateNotes(const Measure* measure, const DomAccessor& dom)
             }
         }
 
+        Fraction barStart = measure->tick();
         track_idx_t startTrack = staff->part()->startTrack();
         track_idx_t mainTrack = staffIdx * VOICES;
         track_idx_t endTrack = staff->part()->endTrack();
@@ -121,6 +123,10 @@ void ModifyDom::cmdUpdateNotes(const Measure* measure, const DomAccessor& dom)
                     as.init(staff->keySigEvent(tick));
                 }
             } else if (segment.isJustType(SegmentType::ChordRest)) {
+                if (polymetric && staff->meterBar(measure, segment.tick()).start > barStart) {
+                    barStart = staff->meterBar(measure, segment.tick()).start;
+                    as.init(staff->keySigEvent(segment.tick()));
+                }
                 for (track_idx_t t = startTrack; t < endTrack; ++t) {
                     Chord* chord = item_cast<Chord*>(segment.element(t), CastMode::MAYBE_BAD); // maybe Rest
                     if (chord) {

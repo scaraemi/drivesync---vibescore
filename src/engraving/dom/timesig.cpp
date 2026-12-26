@@ -168,6 +168,7 @@ void TimeSig::setFrom(const TimeSig* ts)
     m_denominatorString = ts->m_denominatorString;
     m_sig               = ts->m_sig;
     m_stretch           = ts->m_stretch;
+    m_ownMeter          = ts->m_ownMeter;
 }
 
 //---------------------------------------------------------
@@ -215,6 +216,8 @@ PropertyValue TimeSig::getProperty(Pid propertyId) const
         return int(m_timeSigType);
     case Pid::SCALE:
         return m_scale;
+    case Pid::OWN_METER:
+        return ownMeter();
     case Pid::IS_COURTESY:
         return _isCourtesy;
 
@@ -260,6 +263,9 @@ bool TimeSig::setProperty(Pid propertyId, const PropertyValue& v)
     case Pid::IS_COURTESY:
         _isCourtesy = v.toBool();
         break;
+    case Pid::OWN_METER:
+        setOwnMeter(v.toBool());
+        break;
     default:
         if (!EngravingItem::setProperty(propertyId, v)) {
             return false;
@@ -291,6 +297,7 @@ PropertyValue TimeSig::propertyDefault(Pid id) const
     case Pid::PLACEMENT:
         return PlacementV::ABOVE;
     case Pid::IS_COURTESY:
+    case Pid::OWN_METER:
         return false;
     default:
         return EngravingItem::propertyDefault(id);
@@ -460,6 +467,7 @@ bool TimeSig::operator==(const TimeSig& ts) const
     return (timeSigType() == ts.timeSigType())
            && (sig().identical(ts.sig()))
            && (stretch() == ts.stretch())
+           && (ownMeter() == ts.ownMeter())
            && (groups() == ts.groups())
            && (m_numeratorString == ts.m_numeratorString)
            && (m_denominatorString == ts.m_denominatorString)

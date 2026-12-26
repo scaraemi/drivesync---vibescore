@@ -3217,6 +3217,7 @@ void TWrite::write(const TimeSig* item, XmlWriter& xml, WriteContext& ctx)
         xml.tag("stretchN", item->stretch().numerator());
         xml.tag("stretchD", item->stretch().denominator());
     }
+    writeProperty(item, xml, Pid::OWN_METER);
     writeProperty(item, xml, Pid::NUMERATOR_STRING);
     writeProperty(item, xml, Pid::DENOMINATOR_STRING);
     if (!item->groups().empty()) {

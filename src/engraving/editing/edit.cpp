@@ -104,6 +104,7 @@
 #include "editbrackets.h"
 #include "editchord.h"
 #include "editclef.h"
+#include "editmeters.h"
 #include "editkeysig.h"
 #include "editmeasures.h"
 #include "editnote.h"
@@ -533,6 +534,35 @@ std::vector<Rest*> Score::setRests(const Fraction& _tick, track_idx_t track, con
                 break;
             }
             tick = measure->tick();
+            continue;
+        }
+
+        if (!tuplet && f.isNotZero() && measure->isPolymetric()) {
+            // The measures of this staff
+            const Staff::MeterBar bar = staff->meterBar(measure, tick);
+            f = std::min(f, bar.end - tick);
+            const bool isBar = tick == bar.start && f == bar.end - bar.start && useFullMeasureRest && !emptyNonZeroVoice;
+            const std::vector<TDuration> durations = isBar ? std::vector<TDuration> { TDuration(DurationType::V_MEASURE) }
+                                                     : EditMeters::durations(staff, measure, tick, f, true, useDots ? 1 : 0);
+            if (durations.empty()) {
+                return rests;
+            }
+            for (const TDuration& d : durations) {
+                Rest* rest = Factory::createRest(this->dummy()->segment(), d);
+                rest->setTicks(isBar ? f : d.fraction());
+                rest->setTrack(track);
+                undoAddCR(rest, measure, tick);
+                rest->setGap(emptyNonZeroVoice);
+                rests.push_back(rest);
+                tick += rest->actualTicks();
+            }
+            l -= f;
+            if (tick >= measure->endTick()) {
+                measure = measure->nextMeasure();
+                if (!measure) {
+                    break;
+                }
+            }
             continue;
         }
 
@@ -1446,6 +1476,7 @@ void Score::cmdAddTimeSig(Measure* fm, staff_idx_t staffIdx, TimeSig* ts, bool l
 
     Fraction ns   = ts->sig();
     Fraction tick = fm->tick();
+    const EditMeters::Measures polymetric = EditMeters::polymetricMeasures(masterScore(), tick);
     if (local) {
         Fraction stretch = (ns / fm->timesig()).reduced();
         ts->setStretch(stretch);
@@ -1526,6 +1557,7 @@ void Score::cmdAddTimeSig(Measure* fm, staff_idx_t staffIdx, TimeSig* ts, bool l
                 nsig->undoChangeProperty(Pid::NUMERATOR_STRING, ts->numeratorString());
                 nsig->undoChangeProperty(Pid::DENOMINATOR_STRING, ts->denominatorString());
                 nsig->undoChangeProperty(Pid::TIMESIG_STRETCH, ts->stretch());
+                nsig->undoChangeProperty(Pid::OWN_METER, false);
                 nsig->undoChangeProperty(Pid::GROUP_NODES, ts->groups().nodes());
                 nsig->setSelected(false);
                 nsig->setDropTarget(false);
@@ -1606,6 +1638,7 @@ void Score::cmdAddTimeSig(Measure* fm, staff_idx_t staffIdx, TimeSig* ts, bool l
                     // HACK do it twice to accommodate undo
                     nsig->undoChangeProperty(Pid::TIMESIG_TYPE, int(ts->timeSigType()));
                     nsig->undoChangeProperty(Pid::TIMESIG_STRETCH, ts->stretch());
+                    nsig->undoChangeProperty(Pid::OWN_METER, false);
                     nsig->undoChangeProperty(Pid::GROUP_NODES, ts->groups().nodes());
                     nsig->setSelected(false);
                     nsig->setDropTarget(false);                 // DEBUG
@@ -1618,6 +1651,7 @@ void Score::cmdAddTimeSig(Measure* fm, staff_idx_t staffIdx, TimeSig* ts, bool l
         }
     }
     delete ts;
+    EditMeters::arrange(masterScore(), tick, polymetric);
 }
 
 //---------------------------------------------------------
@@ -1628,6 +1662,12 @@ void Score::cmdRemoveTimeSig(TimeSig* ts)
 {
     Measure* m = ts->measure();
     Segment* s = ts->segment();
+
+    if (ts->ownMeter() && !s->isCourtesySegment()) {
+        // Only of this instrument: back to the measures of the others
+        EditMeters::setMeter(this, m, { ts->staffIdx() }, Fraction());
+        return;
+    }
 
     //
     // we cannot remove a courtesy time signature

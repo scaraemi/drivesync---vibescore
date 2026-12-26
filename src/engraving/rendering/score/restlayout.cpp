@@ -87,7 +87,7 @@ void RestLayout::layoutRest(const Rest* item, Rest::LayoutData* ldata, const Lay
             int dots = item->durationType().dots();
             // if rest is whole measure, convert into actual type and dot values
             if (type == DurationType::V_MEASURE && item->measure()) {
-                Fraction ticks = item->measure()->ticks();
+                Fraction ticks = std::min(item->measure()->ticks(), item->ticks());
                 TDuration dur  = TDuration(ticks).type();
                 type           = dur.type();
                 dots           = dur.dots();
@@ -546,7 +546,7 @@ InterruptionPoints RestLayout::computeInterruptionPoints(const Measure* measure,
 
         // If BeamMode is AUTO or NONE check measure beaming
         const Groups& groups = chordRest->staff()->group(chordRest->tick());
-        BeamMode beamModeMeasure = groups.beamMode(chordRest->rtick().ticks(), chordRest->durationType().type());
+        BeamMode beamModeMeasure = groups.beamMode(Staff::rtickInBar(chordRest).ticks(), chordRest->durationType().type());
         return beamModeMeasure == BeamMode::BEGIN;
     };
 

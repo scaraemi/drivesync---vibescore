@@ -29475,6 +29475,26 @@ If the issue persists, follow the steps at the troubleshooting link below.</sour
         <translation>Seleziona, sposta o disegna un pentagramma sul foglio vuoto</translation>
     </message>
     <message>
+        <source>Meters</source>
+        <translation>Metriche</translation>
+    </message>
+    <message>
+        <source>Meters of the instruments…</source>
+        <translation>Metriche degli strumenti…</translation>
+    </message>
+    <message>
+        <source>A different time signature for each instrument, at the same tempo</source>
+        <translation>Una metrica diversa per ogni strumento, con gli stessi bpm</translation>
+    </message>
+    <message>
+        <source>Each instrument has its own barlines. A quarter note lasts the same in all of them. From this staff on, up to the next change.</source>
+        <translation>Ogni strumento ha le sue stanghette. La semiminima dura uguale in tutti. Vale da questo pentagramma in poi, fino al prossimo cambio.</translation>
+    </message>
+    <message>
+        <source>Like the score</source>
+        <translation>Come la partitura</translation>
+    </message>
+    <message>
         <source>Staff without measures: the horizontal position is the time</source>
         <translation>Pentagramma senza battute: la posizione orizzontale è il tempo</translation>
     </message>
@@ -40116,6 +40136,10 @@ fallita: %2</translation>
     <message>
         <source>Instruments of the block</source>
         <translation>Strumenti del pentagramma</translation>
+    </message>
+    <message>
+        <source>Meter of an instrument</source>
+        <translation>Metrica di uno strumento</translation>
     </message>
     <message>
         <source>Block without measures</source>

@@ -253,6 +253,8 @@ public:
     void setFreeBlockParts(const mu::engraving::System* system, const muse::String& parts) override;
     void addMeasuresToFreeBlock(const mu::engraving::System* system, int count) override;
     void setFreeBlockTime(const mu::engraving::System* system, bool freeTime) override;
+    void setFreeBlockMeter(const mu::engraving::System* system, const std::vector<mu::engraving::staff_idx_t>& staves,
+                           const Fraction& sig) override;
     void addBlankPage(const mu::engraving::Page* after) override;
     void removePage(const mu::engraving::Page* page) override;
     void setPageObjects(const std::vector<mu::engraving::PageObject>& objects) override;

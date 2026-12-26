@@ -24,6 +24,7 @@
 
 #include <algorithm>
 
+#include "editmeters.h"
 #include "editsystemlocks.h"
 #include "undo.h"
 
@@ -155,7 +156,7 @@ static std::pair<Measure*, Measure*> addMeasuresToPage(Score* score, const Page*
     return { first, last };
 }
 
-Measure* EditFreeBlocks::addBlock(Score* score, const Page* page, const FreeBlock& block, int measuresCount)
+static Measure* addBlockWithMeasures(Score* score, const Page* page, const FreeBlock& block, int measuresCount)
 {
     if (!page || page->systems().empty()) {
         return nullptr;
@@ -172,7 +173,7 @@ Measure* EditFreeBlocks::addBlock(Score* score, const Page* page, const FreeBloc
 
     // The page was empty: use the measure that was off the page
     for (const System* system : page->systems()) {
-        if (isOffPage(system)) {
+        if (EditFreeBlocks::isOffPage(system)) {
             first = system->firstMeasure();
             last = system->lastMeasure();
         }
@@ -193,10 +194,46 @@ Measure* EditFreeBlocks::addBlock(Score* score, const Page* page, const FreeBloc
 
     EditSystemLocks::makeIntoSystem(score, first, last);
     FreeBlock newBlock = block;
-    newBlock.width = std::max(block.width, MIN_WIDTH);
+    newBlock.width = std::max(block.width, EditFreeBlocks::MIN_WIDTH);
     setBlock(first, newBlock);
 
     return first;
+}
+
+static void addMeasuresAfter(Score* score, Measure* last, int count)
+{
+    Score::InsertMeasureOptions options;
+    options.moveSignaturesClef = false;
+    options.joinPreviousBlock = true;
+    MeasureBase* before = last->next();
+    for (int i = 0; i < count; ++i) {
+        score->insertMeasure(ElementType::MEASURE, before, options);
+    }
+}
+
+//! With different meters: up to where all the barlines meet, or some staves would end in the middle of a measure
+static void completeMeters(Score* score, Measure* first, Measure* last)
+{
+    if (!first->isPolymetric()) {
+        return;
+    }
+    const Fraction measures = ((last->endTick() - first->tick()) / first->timesig()).reduced();
+    const int meeting = EditMeters::measuresToMeeting(first);
+    if (measures.denominator() == 1 && measures.numerator() % meeting != 0) {
+        addMeasuresAfter(score, last, meeting - measures.numerator() % meeting);
+    }
+}
+
+Measure* EditFreeBlocks::addBlock(Score* score, const Page* page, const FreeBlock& block, int measuresCount)
+{
+    Measure* first = addBlockWithMeasures(score, page, block, measuresCount);
+    if (!first || !first->isPolymetric()) {
+        return first;
+    }
+    const Fraction tick = first->tick();
+    completeMeters(score, first, toMeasure(first->systemLock()->endMB()));
+    EditMeters::arrange(score->masterScore(), tick);
+    return score->tick2measure(tick);
 }
 
 static std::pair<Measure*, Measure*> measuresOf(const System* system)
@@ -308,7 +345,7 @@ Measure* EditFreeBlocks::pasteBlock(Score* score, const Page* page, const FreeBl
 
     FreeBlock newBlock = block;
     newBlock.freeTime = false; // the lengths are set here
-    Measure* first = addBlock(score, page, newBlock, int(copy.lengths.size()));
+    Measure* first = addBlockWithMeasures(score, page, newBlock, int(copy.lengths.size()));
     if (!first) {
         return nullptr;
     }
@@ -519,13 +556,36 @@ void EditFreeBlocks::addMeasures(Score* score, const System* system, int count)
         return;
     }
     freezePage(score, system->page());
+    const Fraction tick = first->tick();
+    addMeasuresAfter(score, last, count);
+    EditMeters::arrange(score->masterScore(), tick);
+}
 
-    Score::InsertMeasureOptions options;
-    options.moveSignaturesClef = false;
-    options.joinPreviousBlock = true;
-    MeasureBase* before = last->next();
-    for (int i = 0; i < count; ++i) {
-        score->insertMeasure(ElementType::MEASURE, before, options);
+void EditFreeBlocks::setMeter(Score* score, const System* system, const std::vector<staff_idx_t>& staves, const Fraction& sig)
+{
+    auto [first, last] = measuresOf(system);
+    if (!first || !last) {
+        return;
+    }
+    const Fraction tick = first->tick();
+    const Fraction lastTick = last->tick();
+    const bool isBlock = system->isFreeBlock();
+    EditMeters::setMeter(score, first, staves, sig);
+
+    // Is there music that would have to wait for the new measures?
+    first = score->tick2measure(tick);
+    last = isBlock ? score->tick2measure(lastTick) : score->lastMeasure();
+    bool isEmpty = true;
+    for (const Measure* m = first; m && isBlock; m = m == last ? nullptr : m->nextMeasure()) {
+        for (const Segment* s = m->first(SegmentType::ChordRest); s; s = s->next(SegmentType::ChordRest)) {
+            for (const EngravingItem* e : s->elist()) {
+                isEmpty &= !e || !e->isChord();
+            }
+        }
+    }
+    if (first && last && (isEmpty || !last->nextMeasure()) && first->timesig().identical(last->timesig())) {
+        completeMeters(score, first, last);
+        EditMeters::arrange(score->masterScore(), tick);
     }
 }
 

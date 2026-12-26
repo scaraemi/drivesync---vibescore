@@ -47,6 +47,8 @@ class Note;
 class Part;
 class Score;
 class StaffType;
+class ChordRest;
+class Measure;
 class TimeSig;
 
 enum class Key : signed char;
@@ -113,6 +115,19 @@ public:
     TimeSig* timeSig(const Fraction&) const;
     TimeSig* nextTimeSig(const Fraction&) const;
     Fraction currentTimeSigTick(const Fraction&) const;
+
+    //! The measures of this staff when an instrument has a meter of its own (see TimeSig::ownMeter).
+    //! The others have theirs inside the measures of the score, that can be longer than their time signature
+    struct MeterBar {
+        Fraction start;
+        Fraction end;
+    };
+    Fraction meterSig(const Measure* measure) const;
+    //! tick: in the measure, or its end (the bar that begins there)
+    MeterBar meterBar(const Measure* measure, const Fraction& tick) const;
+    bool isMeterBarline(const Measure* measure, const Fraction& tick) const;
+    //! From the beginning of the measure that is seen in this staff
+    static Fraction rtickInBar(const ChordRest* cr);
 
     const Groups& group(const Fraction&) const;
 

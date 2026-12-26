@@ -59,6 +59,7 @@ public:
     static void layoutMMRestRange(Measure* m, LayoutContext& ctx);
     static void layoutMeasureElements(Measure* m, LayoutContext& ctx);
 
+    static void createMeterBarLines(Measure* m, LayoutContext& ctx);
     static void createEndBarLines(Measure* m, bool isLastMeasureInSystem, LayoutContext& ctx);
     static Segment* addHeaderClef(Measure* m, bool isFirstClef, const Staff* staff, LayoutContext& ctx);
     static Segment* addHeaderKeySig(Measure* m, bool isFirstKeysig, const Staff* staff, LayoutContext& ctx);

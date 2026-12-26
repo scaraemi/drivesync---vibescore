@@ -202,6 +202,7 @@ public:
     MOCK_METHOD(void, moveInstrumentName, (mu::engraving::InstrumentName*, const muse::PointF&), (override));
     MOCK_METHOD(void, setFreeBlockParts, (const mu::engraving::System*, const muse::String&), (override));
     MOCK_METHOD(void, setFreeBlockTime, (const mu::engraving::System*, bool), (override));
+    MOCK_METHOD(void, setFreeBlockMeter, (const mu::engraving::System*, const std::vector<mu::engraving::staff_idx_t>&, const Fraction&), (override));
     MOCK_METHOD(void, addBlankPage, (const mu::engraving::Page*), (override));
     MOCK_METHOD(void, removePage, (const mu::engraving::Page*), (override));
     MOCK_METHOD(void, setPageObjects, (const std::vector<mu::engraving::PageObject>&), (override));

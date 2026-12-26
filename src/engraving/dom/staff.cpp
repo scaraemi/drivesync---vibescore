@@ -799,6 +799,42 @@ Fraction Staff::currentTimeSigTick(const Fraction& tick) const
     return Fraction::fromTicks(i->first);
 }
 
+Fraction Staff::meterSig(const Measure* measure) const
+{
+    const TimeSig* ts = timeSig(measure->tick());
+    return ts && ts->ownMeter() ? ts->sig() : measure->timesig();
+}
+
+Staff::MeterBar Staff::meterBar(const Measure* measure, const Fraction& tick) const
+{
+    const TimeSig* ts = timeSig(measure->tick());
+    const bool own = ts && ts->ownMeter();
+    const Fraction origin = own ? currentTimeSigTick(measure->tick()) : measure->tick();
+    const Fraction length = meterSig(measure);
+    const int lengthTicks = std::max(length.ticks(), 1);
+    const int n = std::max((tick - origin).ticks(), 0) / lengthTicks;
+    const Fraction start = origin + length * n;
+    return { start, start + length };
+}
+
+bool Staff::isMeterBarline(const Measure* measure, const Fraction& tick) const
+{
+    if (meterBar(measure, tick).start == tick) {
+        return true;
+    }
+    // Another time signature begins there
+    return tick == measure->endTick() && timeSig(tick) != timeSig(measure->tick());
+}
+
+Fraction Staff::rtickInBar(const ChordRest* cr)
+{
+    const Measure* measure = cr->measure();
+    if (!measure || !measure->isPolymetric()) {
+        return cr->rtick();
+    }
+    return cr->tick() - cr->staff()->meterBar(measure, cr->tick()).start;
+}
+
 //---------------------------------------------------------
 //   group
 //---------------------------------------------------------

@@ -891,7 +891,7 @@ void TDraw::draw(const BarLine* item, Painter* painter, const PaintOptions& opt)
             measure = prevMeasure;
         }
 
-        if (measure && measure->isIrregular() && !measure->isMMRest()) {
+        if (measure && measure->isIrregular() && !measure->isMMRest() && !measure->isPolymetric()) {
             painter->setPen(item->configuration()->invisibleColor());
             Font f(u"Edwin", Font::Type::Text);
             f.setPointSizeF(12 * item->spatium() / item->defaultSpatium());

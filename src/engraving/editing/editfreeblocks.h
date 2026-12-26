@@ -82,6 +82,9 @@ public:
     static void setParts(Score* score, const System* system, const String& parts);
     static void setFreeTime(Score* score, const System* system, bool freeTime);
 
+    //! The time signature of some staves, from this system on: see EditMeters. Zero: like the others
+    static void setMeter(Score* score, const System* system, const std::vector<staff_idx_t>& staves, const Fraction& sig);
+
     //! At the end of the block
     static void addMeasures(Score* score, const System* system, int count);
 

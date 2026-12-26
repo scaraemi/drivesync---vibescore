@@ -251,6 +251,9 @@ public:
     virtual void setFreeBlockParts(const mu::engraving::System* system, const muse::String& parts) = 0;
     virtual void addMeasuresToFreeBlock(const mu::engraving::System* system, int count) = 0;
     virtual void setFreeBlockTime(const mu::engraving::System* system, bool freeTime) = 0;
+    //! The time signature of some staves only, from this system on. Zero: like the others
+    virtual void setFreeBlockMeter(const mu::engraving::System* system, const std::vector<mu::engraving::staff_idx_t>& staves,
+                                   const Fraction& sig) = 0;
     virtual void addBlankPage(const mu::engraving::Page* after) = 0;
     virtual void removePage(const mu::engraving::Page* page) = 0;
     virtual void setPageObjects(const std::vector<mu::engraving::PageObject>& objects) = 0;

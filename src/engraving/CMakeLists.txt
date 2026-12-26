@@ -145,6 +145,8 @@ target_sources(engraving PRIVATE
     editing/editstyle.h
     editing/editfreeblocks.cpp
     editing/editfreeblocks.h
+    editing/editmeters.cpp
+    editing/editmeters.h
     dom/pageobject.h
     rw/pageobjectsrw.cpp
     rw/pageobjectsrw.h

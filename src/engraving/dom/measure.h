@@ -200,6 +200,8 @@ public:
     void setTimesig(const Fraction& f) { m_timesig = f; }
 
     Fraction stretchedLen(const Staff*) const;
+    //! An instrument has a meter of its own here: each staff has its barlines (see Staff::meterBar)
+    bool isPolymetric() const;
     bool isIrregular() const { return m_timesig != m_len; }
 
     int size() const { return m_segments.size(); }

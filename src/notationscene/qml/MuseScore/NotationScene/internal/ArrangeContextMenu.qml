@@ -135,6 +135,7 @@ ContextMenuLoader {
             { id: "measuresMenu", title: qsTrc("notation", "Add measures"), subitems: [1, 2, 3, 4, 8, 12, 16].map(function(n) {
                 return { id: "measures:" + n, title: String(n) }
             }) },
+            { id: "meters", title: qsTrc("notation", "Meters of the instruments…"), enabled: !root.tool.blockFreeTime },
             { id: "freeTime", title: qsTrc("notation", "Without measures"), checkable: true, checked: root.tool.blockFreeTime },
             {}
         ]
@@ -238,6 +239,7 @@ ContextMenuLoader {
             }
             case "instruments": tool.selectInstruments(); break
             case "measures": tool.addMeasures(Number(value)); break
+            case "meters": tool.openMeters(); break
             case "freeTime": tool.blockFreeTime = !tool.blockFreeTime; break
             case "crop": tool.cropping = true; break
             case "removeCrop": tool.removeCrop(); break
