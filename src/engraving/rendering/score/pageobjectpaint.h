@@ -24,6 +24,8 @@
 
 #include "draw/painter.h"
 
+#include "../../types/types.h"
+
 namespace mu::engraving {
 class Score;
 struct PageObject;

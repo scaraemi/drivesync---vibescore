@@ -1101,7 +1101,7 @@ QVariantList FreeBlocksTool::blockParts() const
     const String parts = EditFreeBlocks::blockOf(system).parts;
     const StringList ids = parts.split(u',');
     for (const Part* part : score()->parts()) {
-        const String id = String::number(part->id().toUint64());
+        const String id = String::number(size_t(part->id().toUint64()));
         result << QVariantMap {
             { "id", id.toQString() },
             { "name", part->partName().toQString() },
@@ -2458,7 +2458,7 @@ void FreeBlocksTool::saveTemplate(const QString& name)
         const StringList ids = block.parts.split(u',');
         QJsonArray parts;
         for (const Part* part : score()->parts()) {
-            if (block.parts.isEmpty() || ids.contains(String::number(part->id().toUint64()))) {
+            if (block.parts.isEmpty() || ids.contains(String::number(size_t(part->id().toUint64())))) {
                 parts << part->partName().toQString();
             }
         }

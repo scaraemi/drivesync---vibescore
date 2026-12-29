@@ -87,7 +87,7 @@ String InstrumentName::offsetKey() const
 {
     const std::vector<InstrumentName*>& names = m_sysStaff->instrumentNames;
     const size_t index = std::find(names.begin(), names.end(), this) - names.begin();
-    return String(u"%1:%2:").arg(String::number(part()->id().toUint64()), String::number(index));
+    return String(u"%1:%2:").arg(String::number(size_t(part()->id().toUint64())), String::number(index));
 }
 
 PointF InstrumentName::userOffset() const

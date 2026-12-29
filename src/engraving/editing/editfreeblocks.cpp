@@ -336,7 +336,7 @@ Measure* EditFreeBlocks::pasteBlock(Score* score, const Page* page, const FreeBl
     StringList parts; // it can come from another score
     for (const String& id : block.parts.split(u',')) {
         for (const Part* part : score->parts()) {
-            if (String::number(part->id().toUint64()) == id) {
+            if (String::number(size_t(part->id().toUint64())) == id) {
                 parts << id;
             }
         }

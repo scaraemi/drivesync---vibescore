@@ -455,7 +455,7 @@ TEST_F(Engraving_FreeBlocksTests, freeTime)
 
 TEST_F(Engraving_FreeBlocksTests, partsAndObjects)
 {
-    const String partId = String::number(m_score->parts().front()->id().toUint64());
+    const String partId = String::number(size_t(m_score->parts().front()->id().toUint64()));
     edit([&] { EditFreeBlocks::setParts(m_score, m_score->systems().at(1), partId); });
     edit([&] { EditFreeBlocks::setFreeTime(m_score, m_score->systems().at(1), true); });
 

@@ -724,7 +724,7 @@ void SystemLayout::hideEmptyStaves(System* system, LayoutContext& ctx, bool isFi
 
         if (!blockParts.empty()) {
             // The user chose the instruments of this block
-            const bool showInBlock = muse::contains(blockParts, String::number(staff->part()->id().toUint64()));
+            const bool showInBlock = muse::contains(blockParts, String::number(size_t(staff->part()->id().toUint64())));
             ss->setShow(showInBlock);
             systemIsEmpty = systemIsEmpty && !showInBlock;
             continue;
